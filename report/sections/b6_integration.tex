@@ -1,1 +1,93 @@
-% b6_integration — owner fills this
+% b6_integration — Block 6: complete integration, dynamic environment
+\section{Block 6 --- Integration and dynamic environment}
+
+\subsection{The deliberation cycle}
+\texttt{er\_agent/agent/agent.py}. One cycle chains every block through its contract:
+\begin{enumerate}
+  \item \textbf{Perceive}: \texttt{World.to\_facts()} (Block~1).
+  \item \textbf{Learn}: for every patient, \texttt{predict\_ml(snapshot)} and \texttt{predict\_dl(history)}
+  become \texttt{ML\_Risk} / \texttt{DL\_Risk} facts (Block~3).
+  \item \textbf{Reason}: build the KB (facts + 44 rules), forward-chain, extract one
+  \texttt{PatientRequirement} per patient from \texttt{Priority}, \texttt{RequiresBed},
+  \texttt{RequiresSpecialist}; prove \texttt{RequiresICU(P)} by resolution for each critical patient (Block~2).
+  \item \textbf{Search}: allocation over the patients that still need care, the free resources and what each
+  patient already holds; UCS and A$^*$ are both run and logged for comparison (Block~4).
+  \item \textbf{Plan}: goals from the allocation, serialized STRIPS planning from the current state (Block~5).
+\end{enumerate}
+\textbf{Act}: one action per tick. Before each action the executor re-checks its preconditions against the
+current world; a failed precondition triggers a new cycle instead of an invalid action.
+
+\paragraph{Replanning triggers.} A new cycle starts when: a patient arrives; a resource is lost \emph{and}
+\texttt{validate} shows the remaining plan is no longer executable (otherwise the plan is kept --- the agent does
+not replan needlessly); a resource becomes available; new vitals change a patient's requirements after the
+learners and the KB are re-run; a precondition fails; or the plan is complete and the state changed (e.g.\ a
+doctor was released and patients are still waiting). A patient already settled in a degraded bed is
+re-triaged (new evaluation episode) only if search actually moves it to a better bed.
+
+\paragraph{Decision log.} Every cycle records its reason, the learners' evidence, the new KB facts, the
+derived facts with their trace, the fused risk and its sources, the requirements, the allocation and the
+search comparison, the plan, and the resolution proofs. The CLI prints it, the UI displays it, and the
+logs used below are in \texttt{experiments/agent/}.
+
+\subsection{Scenario 1 --- complete static scenario (the brief's example)}
+\texttt{python -m er\_agent.agent scenarios/base\_example.json}.
+ML (Critical, 0.99) and DL (Critical, 0.99) for P1 enter the KB; the rules derive \texttt{CriticalRisk(P1)}
+from both neural and symbolic evidence (S4), hence \texttt{RequiresICU(P1)}, Cardiology, priority 4 (proved by
+resolution). P2 is Medium (fever, symbolic) although ML says Low (0.55, below the gate) --- the max-severity
+policy at work. Search: P1 $\rightarrow$ ICU1 + D1, P2 $\rightarrow$ EB1 + D2, P3 deferred (no doctor
+left). Planning: the 14-step plan of Block~5. At $t=15$, both doctors have been released; a new cycle
+allocates EB2 + D2 to P3. Final state at $t=22$: everyone placed and treated.
+
+\subsection{Scenario 2 --- new critical patient, then the ICU is lost, then it comes back}
+\texttt{scenarios/dynamic\_icu\_lost.json}:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{r>{\raggedright}p{3.6cm}X}
+\toprule
+$t$ & trigger & agent response \\ \midrule
+0 & initial & P1 $\rightarrow$ ICU1 + D1, P2 $\rightarrow$ EB1 + D2, P3 deferred; plan starts \\
+2 & P4 arrives (80 y, SpO$_2$ 84, SBP 78, confused) & ML/DL: Critical; new cycle. Two critical patients, one ICU:
+P1 (already being handled, held doctor D1) keeps ICU1, P4 $\rightarrow$ EB1 + D2 (downgrade cost 40 $<$ defer
+100); P2 and P3 deferred. \\
+3 & ICU1 unavailable & \texttt{validate} fails at \texttt{ReserveICUBed(P1, ICU1)} $\Rightarrow$ new cycle:
+P1 $\rightarrow$ EB1 (keeps D1), P4 $\rightarrow$ EB2 + D2; both monitored in emergency beds. \\
+15 & plan complete & no bed left: P2, P3 stay deferred (correct: 3 beds, one lost, 4 patients). \\
+16 & ICU1 available again & new cycle: P1 and P4 are upgrade candidates; search moves P1 (waited longer)
+to ICU1 and keeps P4 in EB2; only P1 is re-triaged. Plan: AssignDoctor $\rightarrow$
+PerformUrgentEvaluation $\rightarrow$ ReserveICUBed $\rightarrow$ MovePatient(P1, EB1, ICU1) $\rightarrow$
+StartMonitoring $\rightarrow$ \dots \\
+23 & plan complete & EB1 was freed by the move: P2 $\rightarrow$ EB1 + D2. \\
+30 & end & P1 ICU1, P4 EB2, P2 EB1 treated; P3 (low risk) waiting --- no bed left. \\ \bottomrule
+\end{tabularx}
+\end{center}
+This scenario exercises every replanning path: a new patient, a lost resource that invalidates the plan,
+graceful degradation through soft constraints, and an upgrade when the resource returns, with a minimal
+change to the existing allocation.
+
+\subsection{Scenario 3 --- deterioration detected by the trajectory model}
+\texttt{scenarios/dynamic\_deterioration.json}: P2's vitals worsen at $t=2$ and $t=3$.
+\begin{itemize}
+  \item $t=0$: P2 ML (Low, 0.55), DL (Low, 0.92) $\Rightarrow$ Medium (symbolic: fever).
+  \item $t=2$: new vitals (HR 118, SBP 96, SpO$_2$ 91, RR 25). ML (High, \textbf{0.50}) is below the gate and
+  ignored; no symbolic rule reaches Critical; but the GRU reads the trend: DL (Critical, \textbf{0.98}).
+  \texttt{CriticalRisk(P2)} rests on \{neural\} only $\Rightarrow$ requirements change from priority 2 /
+  Emergency to priority 4 / ICU $\Rightarrow$ new cycle. ICU1 is already committed to P1, so search gives P2
+  an emergency bed with urgent evaluation (the plan now uses \texttt{PerformUrgentEvaluation(P2, D2)} instead of
+  \texttt{PerformEvaluation}).
+  \item $t=3$: ML catches up (Critical, 0.88) and the symbolic rules fire too; requirements are unchanged, so the
+  agent logs ``re-assessed, requirements unchanged'' and keeps its plan.
+\end{itemize}
+The DL model gains one tick over the snapshot model --- precisely the role the brief assigns to it.
+
+\subsection{Interface}
+\texttt{streamlit run ui/app.py}: choose a scenario, the confidence gate, learned rules on/off and the search
+algorithm; advance tick by tick; disturb the environment (make any resource unavailable/available,
+deteriorate a patient, add a patient through a form). The page shows the pipeline left to right --- evidence,
+fused risk and its sources, forward-chaining trace, proof trees, resolution proof, allocation with UCS/A$^*$
+statistics, plan with execution cursor and preconditions/effects --- and marks in red what changed since the
+previous cycle.
+
+\subsection{Limitations}
+The allocation is a one-shot configuration: time is handled by replanning (a deferred patient is served at a
+later cycle), not by scheduling. Actions take one tick and always succeed. The cost weights are hand-tuned. The
+learners are trained on synthetic data (Block~3). These are the natural next steps: a temporal CSP or
+scheduling formulation, stochastic action outcomes, and cost weights elicited from clinicians.

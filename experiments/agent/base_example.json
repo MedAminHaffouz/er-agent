@@ -1,0 +1,667 @@
+[
+  {
+    "kind": "cycle",
+    "t": 0,
+    "cycle": 1,
+    "reason": "initial perception",
+    "retriaged": [],
+    "kept": [],
+    "evidence": {
+      "P1": {
+        "ml": [
+          "Critical",
+          0.99
+        ],
+        "dl": [
+          "Critical",
+          0.99
+        ]
+      },
+      "P2": {
+        "ml": [
+          "Low",
+          0.55
+        ],
+        "dl": [
+          "Low",
+          0.92
+        ]
+      },
+      "P3": {
+        "ml": [
+          "Low",
+          0.96
+        ],
+        "dl": [
+          "Low",
+          0.96
+        ]
+      }
+    },
+    "kb_new_facts": [
+      "DL_Risk(P1, Critical, 0.99)",
+      "DL_Risk(P2, Low, 0.92)",
+      "DL_Risk(P3, Low, 0.96)",
+      "ML_Risk(P1, Critical, 0.99)",
+      "ML_Risk(P2, Low, 0.55)",
+      "ML_Risk(P3, Low, 0.96)"
+    ],
+    "derived": [
+      "[  1] SymbolicHigh(P1)                       by S1     \u03b8={x/P1}  from HasSymptom(P1, ChestPain), LowBloodPressure(P1)",
+      "[  2] SymbolicCritical(P1)                   by S4     \u03b8={x/P1}  from LowBloodPressure(P1), LowOxygen(P1), Tachypnea(P1)",
+      "[  3] SymbolicMedium(P1)                     by S6     \u03b8={x/P1}  from Fever(P1)",
+      "[  4] SymbolicMedium(P2)                     by S6     \u03b8={x/P2}  from Fever(P2)",
+      "[  5] NeuralCritical(P1)                     by GMLc   \u03b8={x/P1, p/0.99}  from ML_Risk(P1, Critical, 0.99), GreaterEq(0.99, 0.7)",
+      "[  6] RequiresSpecialist(P1, Cardiology)     by Q5     \u03b8={x/P1}  from HasSymptom(P1, ChestPain)",
+      "[  7] LearnedHigh(P1)                        by LR1    \u03b8={x/P1}  from HasSymptom(P1, ChestPain), Tachycardia(P1)",
+      "[  8] CriticalRisk(P1)                       by F1     \u03b8={x/P1}  from NeuralCritical(P1)",
+      "[  9] HighRisk(P1)                           by F4     \u03b8={x/P1}  from SymbolicHigh(P1)",
+      "[ 10] MediumRisk(P1)                         by F7     \u03b8={x/P1}  from SymbolicMedium(P1)",
+      "[ 11] MediumRisk(P2)                         by F7     \u03b8={x/P2}  from SymbolicMedium(P2)",
+      "[ 12] RequiresICU(P1)                        by Q1     \u03b8={x/P1}  from CriticalRisk(P1)",
+      "[ 13] RequiresUrgentEvaluation(P1)           by Q3     \u03b8={x/P1}  from HighRisk(P1)",
+      "[ 14] RequiresBed(P1, ICU)                   by Q2     \u03b8={x/P1}  from RequiresICU(P1)",
+      "[ 18] RequiresSpecialist(P2, General)        by D1     \u03b8={x/P2}  from Patient(P2), \u00acRequiresSpecialist(P2, Cardiology)",
+      "[ 19] RequiresSpecialist(P3, General)        by D1     \u03b8={x/P3}  from Patient(P3), \u00acRequiresSpecialist(P3, Cardiology)",
+      "[ 20] RequiresBed(P2, Emergency)             by B2     \u03b8={x/P2}  from RiskLevel(P2, Medium)",
+      "[ 21] RequiresBed(P3, ExamRoom)              by B1     \u03b8={x/P3}  from RiskLevel(P3, Low)",
+      "[ 22] Priority(P1, 4)                        by P4     \u03b8={x/P1}  from RiskLevel(P1, Critical)",
+      "[ 23] Priority(P2, 2)                        by P2     \u03b8={x/P2}  from RiskLevel(P2, Medium)",
+      "[ 24] Priority(P3, 1)                        by P1     \u03b8={x/P3}  from RiskLevel(P3, Low)"
+    ],
+    "risk": {
+      "P1": {
+        "level": "Critical",
+        "sources": [
+          "neural",
+          "symbolic"
+        ]
+      },
+      "P2": {
+        "level": "Medium",
+        "sources": [
+          "symbolic"
+        ]
+      },
+      "P3": {
+        "level": "Low",
+        "sources": []
+      }
+    },
+    "explanations": {
+      "P1": "RiskLevel(P1, Critical)   [L4, \u03b8={x/P1}]\n  CriticalRisk(P1)   [F1, \u03b8={x/P1}]\n    NeuralCritical(P1)   [GMLc, \u03b8={x/P1, p/0.99}]\n      ML_Risk(P1, Critical, 0.99)   [fact]\n      GreaterEq(0.99, 0.7)   [builtin: true]\n",
+      "P2": "RiskLevel(P2, Medium)   [L2, \u03b8={x/P2}]\n  MediumRisk(P2)   [F7, \u03b8={x/P2}]\n    SymbolicMedium(P2)   [S6, \u03b8={x/P2}]\n      Fever(P2)   [fact]\n  \u00acHighRisk(P2)   [negation as failure]\n  \u00acCriticalRisk(P2)   [negation as failure]\n",
+      "P3": "RiskLevel(P3, Low)   [L1, \u03b8={x/P3}]\n  Patient(P3)   [fact]\n  \u00acMediumRisk(P3)   [negation as failure]\n  \u00acHighRisk(P3)   [negation as failure]\n  \u00acCriticalRisk(P3)   [negation as failure]\n"
+    },
+    "requirements": {
+      "P1": {
+        "pid": "P1",
+        "priority": 4,
+        "bed_type": "ICU",
+        "specialty": "Cardiology",
+        "waiting_since": 0
+      },
+      "P2": {
+        "pid": "P2",
+        "priority": 2,
+        "bed_type": "Emergency",
+        "specialty": "General",
+        "waiting_since": 0
+      },
+      "P3": {
+        "pid": "P3",
+        "priority": 1,
+        "bed_type": "ExamRoom",
+        "specialty": "General",
+        "waiting_since": 0
+      }
+    },
+    "active": [
+      "P1",
+      "P2",
+      "P3"
+    ],
+    "allocation": {
+      "assignments": {
+        "P1": {
+          "bed": "ICU1",
+          "doctor": "D1"
+        },
+        "P2": {
+          "bed": "EB1",
+          "doctor": "D2"
+        },
+        "P3": {
+          "bed": null,
+          "doctor": null
+        }
+      },
+      "cost": 5.0,
+      "stats": {
+        "algo": "A*(h1)",
+        "expanded": 3,
+        "generated": 8,
+        "max_frontier": 6,
+        "time_ms": 0.13
+      }
+    },
+    "search_comparison": {
+      "UCS": {
+        "algo": "UCS",
+        "expanded": 3,
+        "generated": 8,
+        "max_frontier": 6,
+        "time_ms": 0.025
+      },
+      "A*(h1)": {
+        "algo": "A*(h1)",
+        "expanded": 3,
+        "generated": 8,
+        "max_frontier": 6,
+        "time_ms": 0.069
+      },
+      "A*(h2)": {
+        "algo": "A*(h2)",
+        "expanded": 3,
+        "generated": 8,
+        "max_frontier": 6,
+        "time_ms": 0.07
+      }
+    },
+    "plan": [
+      "AssignDoctor(P1, D1)",
+      "PerformUrgentEvaluation(P1, D1)",
+      "ReserveICUBed(P1, ICU1)",
+      "TransferPatient(P1, ICU1)",
+      "StartMonitoring(P1, ICU1)",
+      "ReEvaluate(P1, D1)",
+      "ReleaseDoctor(P1, D1)",
+      "AssignDoctor(P2, D2)",
+      "PerformEvaluation(P2, D2)",
+      "ReserveBed(P2, EB1)",
+      "TransferPatient(P2, EB1)",
+      "StartMonitoring(P2, EB1)",
+      "ReEvaluate(P2, D2)",
+      "ReleaseDoctor(P2, D2)"
+    ],
+    "plan_detail": [
+      " 1. AssignDoctor(P1, D1)\n      pre: Available(D1), Doctor(D1), PatientWaiting(P1), \u00acDoctorAssigned(P1, D1)\n      eff: DoctorAssigned(P1, D1), \u00acAvailable(D1)",
+      " 2. PerformUrgentEvaluation(P1, D1)\n      pre: DoctorAssigned(P1, D1), PatientWaiting(P1), RequiresUrgentEvaluation(P1)\n      eff: Evaluated(P1), \u00acPatientWaiting(P1)",
+      " 3. ReserveICUBed(P1, ICU1)\n      pre: Available(ICU1), CriticalRisk(P1), InService(ICU1), Type(ICU1, ICU)\n      eff: Reserved(ICU1, P1), \u00acAvailable(ICU1)",
+      " 4. TransferPatient(P1, ICU1)\n      pre: Evaluated(P1), InService(ICU1), Reserved(ICU1, P1), \u00acInBed(P1)\n      eff: InBed(P1), PatientIn(P1, ICU1)",
+      " 5. StartMonitoring(P1, ICU1)\n      pre: PatientIn(P1, ICU1), \u00acMonitoring(P1)\n      eff: Monitoring(P1)",
+      " 6. ReEvaluate(P1, D1)\n      pre: DoctorAssigned(P1, D1), Monitoring(P1), \u00acReEvaluated(P1)\n      eff: ReEvaluated(P1)",
+      " 7. ReleaseDoctor(P1, D1)\n      pre: DoctorAssigned(P1, D1), ReEvaluated(P1)\n      eff: Available(D1), TreatedBy(P1, D1), \u00acDoctorAssigned(P1, D1)",
+      " 8. AssignDoctor(P2, D2)\n      pre: Available(D2), Doctor(D2), PatientWaiting(P2), \u00acDoctorAssigned(P2, D2)\n      eff: DoctorAssigned(P2, D2), \u00acAvailable(D2)",
+      " 9. PerformEvaluation(P2, D2)\n      pre: DoctorAssigned(P2, D2), PatientWaiting(P2), \u00acRequiresUrgentEvaluation(P2)\n      eff: Evaluated(P2), \u00acPatientWaiting(P2)",
+      "10. ReserveBed(P2, EB1)\n      pre: Available(EB1), Bed(EB1), InService(EB1), \u00acType(EB1, ICU)\n      eff: Reserved(EB1, P2), \u00acAvailable(EB1)",
+      "11. TransferPatient(P2, EB1)\n      pre: Evaluated(P2), InService(EB1), Reserved(EB1, P2), \u00acInBed(P2)\n      eff: InBed(P2), PatientIn(P2, EB1)",
+      "12. StartMonitoring(P2, EB1)\n      pre: PatientIn(P2, EB1), \u00acMonitoring(P2)\n      eff: Monitoring(P2)",
+      "13. ReEvaluate(P2, D2)\n      pre: DoctorAssigned(P2, D2), Monitoring(P2), \u00acReEvaluated(P2)\n      eff: ReEvaluated(P2)",
+      "14. ReleaseDoctor(P2, D2)\n      pre: DoctorAssigned(P2, D2), ReEvaluated(P2)\n      eff: Available(D2), TreatedBy(P2, D2), \u00acDoctorAssigned(P2, D2)"
+    ],
+    "plan_stats": {
+      "algo": "A* serialized by priority",
+      "expanded": 18,
+      "time_ms": 0.34,
+      "found": true
+    },
+    "proofs": {
+      "P1": "KB \u2227 \u00acRequiresICU(P1)  \u2014 refutation by SLD resolution\n   negated goal: \u00acRequiresICU(P1)\n   resolve \u00acRequiresICU(P1) with [Q1] \u00acCriticalRisk(x_1) \u2228 RequiresICU(x_1)\n      \u03b8={x_1/P1}  \u21d2  \u00acCriticalRisk(P1)\n   resolve \u00acCriticalRisk(P1) with [F1] \u00acNeuralCritical(x_2) \u2228 CriticalRisk(x_2)\n      \u03b8={x_2/P1}  \u21d2  \u00acNeuralCritical(P1)\n   resolve \u00acNeuralCritical(P1) with [GMLc] \u00acML_Risk(x_3, Critical, p_4) \u2228 \u00acGreaterEq(p_4, 0.7) \u2228 NeuralCritical(x_3)\n      \u03b8={x_3/P1}  \u21d2  \u00acML_Risk(P1, Critical, p_4) \u2228 \u00acGreaterEq(p_4, 0.7)\n   resolve \u00acML_Risk(P1, Critical, p_4) with [fact] ML_Risk(P1, Critical, 0.99)\n      \u03b8={p_4/0.99}  \u21d2  \u00acGreaterEq(0.99, 0.7)\n   builtin GreaterEq(0.99, 0.7) = true  \u21d2  \u25a1\n   empty clause \u25a1 derived\n=> PROVED (4 resolution attempts)"
+    }
+  },
+  {
+    "kind": "execute",
+    "t": 1,
+    "msg": "AssignDoctor(P1, D1)"
+  },
+  {
+    "kind": "execute",
+    "t": 2,
+    "msg": "PerformUrgentEvaluation(P1, D1)"
+  },
+  {
+    "kind": "execute",
+    "t": 3,
+    "msg": "ReserveICUBed(P1, ICU1)"
+  },
+  {
+    "kind": "execute",
+    "t": 4,
+    "msg": "TransferPatient(P1, ICU1)"
+  },
+  {
+    "kind": "execute",
+    "t": 5,
+    "msg": "StartMonitoring(P1, ICU1)"
+  },
+  {
+    "kind": "execute",
+    "t": 6,
+    "msg": "ReEvaluate(P1, D1)"
+  },
+  {
+    "kind": "execute",
+    "t": 7,
+    "msg": "ReleaseDoctor(P1, D1)"
+  },
+  {
+    "kind": "execute",
+    "t": 8,
+    "msg": "AssignDoctor(P2, D2)"
+  },
+  {
+    "kind": "execute",
+    "t": 9,
+    "msg": "PerformEvaluation(P2, D2)"
+  },
+  {
+    "kind": "execute",
+    "t": 10,
+    "msg": "ReserveBed(P2, EB1)"
+  },
+  {
+    "kind": "execute",
+    "t": 11,
+    "msg": "TransferPatient(P2, EB1)"
+  },
+  {
+    "kind": "execute",
+    "t": 12,
+    "msg": "StartMonitoring(P2, EB1)"
+  },
+  {
+    "kind": "execute",
+    "t": 13,
+    "msg": "ReEvaluate(P2, D2)"
+  },
+  {
+    "kind": "execute",
+    "t": 14,
+    "msg": "ReleaseDoctor(P2, D2)"
+  },
+  {
+    "kind": "cycle",
+    "t": 15,
+    "cycle": 2,
+    "reason": "plan complete \u2014 re-evaluating waiting patients",
+    "retriaged": [],
+    "kept": [],
+    "evidence": {
+      "P1": {
+        "ml": [
+          "Critical",
+          0.99
+        ],
+        "dl": [
+          "Critical",
+          0.99
+        ]
+      },
+      "P2": {
+        "ml": [
+          "Low",
+          0.55
+        ],
+        "dl": [
+          "Low",
+          0.92
+        ]
+      },
+      "P3": {
+        "ml": [
+          "Low",
+          0.96
+        ],
+        "dl": [
+          "Low",
+          0.96
+        ]
+      }
+    },
+    "kb_new_facts": [
+      "DL_Risk(P1, Critical, 0.99)",
+      "DL_Risk(P2, Low, 0.92)",
+      "DL_Risk(P3, Low, 0.96)",
+      "ML_Risk(P1, Critical, 0.99)",
+      "ML_Risk(P2, Low, 0.55)",
+      "ML_Risk(P3, Low, 0.96)"
+    ],
+    "derived": [
+      "[  1] SymbolicHigh(P1)                       by S1     \u03b8={x/P1}  from HasSymptom(P1, ChestPain), LowBloodPressure(P1)",
+      "[  2] SymbolicCritical(P1)                   by S4     \u03b8={x/P1}  from LowBloodPressure(P1), LowOxygen(P1), Tachypnea(P1)",
+      "[  3] SymbolicMedium(P1)                     by S6     \u03b8={x/P1}  from Fever(P1)",
+      "[  4] SymbolicMedium(P2)                     by S6     \u03b8={x/P2}  from Fever(P2)",
+      "[  5] NeuralCritical(P1)                     by GMLc   \u03b8={x/P1, p/0.99}  from ML_Risk(P1, Critical, 0.99), GreaterEq(0.99, 0.7)",
+      "[  6] RequiresSpecialist(P1, Cardiology)     by Q5     \u03b8={x/P1}  from HasSymptom(P1, ChestPain)",
+      "[  7] LearnedHigh(P1)                        by LR1    \u03b8={x/P1}  from HasSymptom(P1, ChestPain), Tachycardia(P1)",
+      "[  8] CriticalRisk(P1)                       by F1     \u03b8={x/P1}  from NeuralCritical(P1)",
+      "[  9] HighRisk(P1)                           by F4     \u03b8={x/P1}  from SymbolicHigh(P1)",
+      "[ 10] MediumRisk(P1)                         by F7     \u03b8={x/P1}  from SymbolicMedium(P1)",
+      "[ 11] MediumRisk(P2)                         by F7     \u03b8={x/P2}  from SymbolicMedium(P2)",
+      "[ 12] RequiresICU(P1)                        by Q1     \u03b8={x/P1}  from CriticalRisk(P1)",
+      "[ 13] RequiresUrgentEvaluation(P1)           by Q3     \u03b8={x/P1}  from HighRisk(P1)",
+      "[ 14] RequiresBed(P1, ICU)                   by Q2     \u03b8={x/P1}  from RequiresICU(P1)",
+      "[ 18] RequiresSpecialist(P2, General)        by D1     \u03b8={x/P2}  from Patient(P2), \u00acRequiresSpecialist(P2, Cardiology)",
+      "[ 19] RequiresSpecialist(P3, General)        by D1     \u03b8={x/P3}  from Patient(P3), \u00acRequiresSpecialist(P3, Cardiology)",
+      "[ 20] RequiresBed(P2, Emergency)             by B2     \u03b8={x/P2}  from RiskLevel(P2, Medium)",
+      "[ 21] RequiresBed(P3, ExamRoom)              by B1     \u03b8={x/P3}  from RiskLevel(P3, Low)",
+      "[ 22] Priority(P1, 4)                        by P4     \u03b8={x/P1}  from RiskLevel(P1, Critical)",
+      "[ 23] Priority(P2, 2)                        by P2     \u03b8={x/P2}  from RiskLevel(P2, Medium)",
+      "[ 24] Priority(P3, 1)                        by P1     \u03b8={x/P3}  from RiskLevel(P3, Low)"
+    ],
+    "risk": {
+      "P1": {
+        "level": "Critical",
+        "sources": [
+          "neural",
+          "symbolic"
+        ]
+      },
+      "P2": {
+        "level": "Medium",
+        "sources": [
+          "symbolic"
+        ]
+      },
+      "P3": {
+        "level": "Low",
+        "sources": []
+      }
+    },
+    "explanations": {
+      "P1": "RiskLevel(P1, Critical)   [L4, \u03b8={x/P1}]\n  CriticalRisk(P1)   [F1, \u03b8={x/P1}]\n    NeuralCritical(P1)   [GMLc, \u03b8={x/P1, p/0.99}]\n      ML_Risk(P1, Critical, 0.99)   [fact]\n      GreaterEq(0.99, 0.7)   [builtin: true]\n",
+      "P2": "RiskLevel(P2, Medium)   [L2, \u03b8={x/P2}]\n  MediumRisk(P2)   [F7, \u03b8={x/P2}]\n    SymbolicMedium(P2)   [S6, \u03b8={x/P2}]\n      Fever(P2)   [fact]\n  \u00acHighRisk(P2)   [negation as failure]\n  \u00acCriticalRisk(P2)   [negation as failure]\n",
+      "P3": "RiskLevel(P3, Low)   [L1, \u03b8={x/P3}]\n  Patient(P3)   [fact]\n  \u00acMediumRisk(P3)   [negation as failure]\n  \u00acHighRisk(P3)   [negation as failure]\n  \u00acCriticalRisk(P3)   [negation as failure]\n"
+    },
+    "requirements": {
+      "P1": {
+        "pid": "P1",
+        "priority": 4,
+        "bed_type": "ICU",
+        "specialty": "Cardiology",
+        "waiting_since": 0
+      },
+      "P2": {
+        "pid": "P2",
+        "priority": 2,
+        "bed_type": "Emergency",
+        "specialty": "General",
+        "waiting_since": 0
+      },
+      "P3": {
+        "pid": "P3",
+        "priority": 1,
+        "bed_type": "ExamRoom",
+        "specialty": "General",
+        "waiting_since": 0
+      }
+    },
+    "active": [
+      "P3"
+    ],
+    "allocation": {
+      "assignments": {
+        "P3": {
+          "bed": "EB2",
+          "doctor": "D2"
+        }
+      },
+      "cost": 3.0,
+      "stats": {
+        "algo": "A*(h1)",
+        "expanded": 1,
+        "generated": 3,
+        "max_frontier": 3,
+        "time_ms": 0.063
+      }
+    },
+    "search_comparison": {
+      "UCS": {
+        "algo": "UCS",
+        "expanded": 1,
+        "generated": 3,
+        "max_frontier": 3,
+        "time_ms": 0.014
+      },
+      "A*(h1)": {
+        "algo": "A*(h1)",
+        "expanded": 1,
+        "generated": 3,
+        "max_frontier": 3,
+        "time_ms": 0.018
+      },
+      "A*(h2)": {
+        "algo": "A*(h2)",
+        "expanded": 1,
+        "generated": 3,
+        "max_frontier": 3,
+        "time_ms": 0.019
+      }
+    },
+    "plan": [
+      "AssignDoctor(P3, D2)",
+      "PerformEvaluation(P3, D2)",
+      "ReserveBed(P3, EB2)",
+      "TransferPatient(P3, EB2)",
+      "StartMonitoring(P3, EB2)",
+      "ReEvaluate(P3, D2)",
+      "ReleaseDoctor(P3, D2)"
+    ],
+    "plan_detail": [
+      " 1. AssignDoctor(P3, D2)\n      pre: Available(D2), Doctor(D2), PatientWaiting(P3), \u00acDoctorAssigned(P3, D2)\n      eff: DoctorAssigned(P3, D2), \u00acAvailable(D2)",
+      " 2. PerformEvaluation(P3, D2)\n      pre: DoctorAssigned(P3, D2), PatientWaiting(P3), \u00acRequiresUrgentEvaluation(P3)\n      eff: Evaluated(P3), \u00acPatientWaiting(P3)",
+      " 3. ReserveBed(P3, EB2)\n      pre: Available(EB2), Bed(EB2), InService(EB2), \u00acType(EB2, ICU)\n      eff: Reserved(EB2, P3), \u00acAvailable(EB2)",
+      " 4. TransferPatient(P3, EB2)\n      pre: Evaluated(P3), InService(EB2), Reserved(EB2, P3), \u00acInBed(P3)\n      eff: InBed(P3), PatientIn(P3, EB2)",
+      " 5. StartMonitoring(P3, EB2)\n      pre: PatientIn(P3, EB2), \u00acMonitoring(P3)\n      eff: Monitoring(P3)",
+      " 6. ReEvaluate(P3, D2)\n      pre: DoctorAssigned(P3, D2), Monitoring(P3), \u00acReEvaluated(P3)\n      eff: ReEvaluated(P3)",
+      " 7. ReleaseDoctor(P3, D2)\n      pre: DoctorAssigned(P3, D2), ReEvaluated(P3)\n      eff: Available(D2), TreatedBy(P3, D2), \u00acDoctorAssigned(P3, D2)"
+    ],
+    "plan_stats": {
+      "algo": "A* serialized by priority",
+      "expanded": 9,
+      "time_ms": 0.3,
+      "found": true
+    },
+    "proofs": {
+      "P1": "KB \u2227 \u00acRequiresICU(P1)  \u2014 refutation by SLD resolution\n   negated goal: \u00acRequiresICU(P1)\n   resolve \u00acRequiresICU(P1) with [Q1] \u00acCriticalRisk(x_5) \u2228 RequiresICU(x_5)\n      \u03b8={x_5/P1}  \u21d2  \u00acCriticalRisk(P1)\n   resolve \u00acCriticalRisk(P1) with [F1] \u00acNeuralCritical(x_6) \u2228 CriticalRisk(x_6)\n      \u03b8={x_6/P1}  \u21d2  \u00acNeuralCritical(P1)\n   resolve \u00acNeuralCritical(P1) with [GMLc] \u00acML_Risk(x_7, Critical, p_8) \u2228 \u00acGreaterEq(p_8, 0.7) \u2228 NeuralCritical(x_7)\n      \u03b8={x_7/P1}  \u21d2  \u00acML_Risk(P1, Critical, p_8) \u2228 \u00acGreaterEq(p_8, 0.7)\n   resolve \u00acML_Risk(P1, Critical, p_8) with [fact] ML_Risk(P1, Critical, 0.99)\n      \u03b8={p_8/0.99}  \u21d2  \u00acGreaterEq(0.99, 0.7)\n   builtin GreaterEq(0.99, 0.7) = true  \u21d2  \u25a1\n   empty clause \u25a1 derived\n=> PROVED (4 resolution attempts)"
+    }
+  },
+  {
+    "kind": "execute",
+    "t": 15,
+    "msg": "AssignDoctor(P3, D2)"
+  },
+  {
+    "kind": "execute",
+    "t": 16,
+    "msg": "PerformEvaluation(P3, D2)"
+  },
+  {
+    "kind": "execute",
+    "t": 17,
+    "msg": "ReserveBed(P3, EB2)"
+  },
+  {
+    "kind": "execute",
+    "t": 18,
+    "msg": "TransferPatient(P3, EB2)"
+  },
+  {
+    "kind": "execute",
+    "t": 19,
+    "msg": "StartMonitoring(P3, EB2)"
+  },
+  {
+    "kind": "execute",
+    "t": 20,
+    "msg": "ReEvaluate(P3, D2)"
+  },
+  {
+    "kind": "execute",
+    "t": 21,
+    "msg": "ReleaseDoctor(P3, D2)"
+  },
+  {
+    "kind": "cycle",
+    "t": 22,
+    "cycle": 3,
+    "reason": "plan complete \u2014 re-evaluating waiting patients",
+    "retriaged": [],
+    "kept": [],
+    "evidence": {
+      "P1": {
+        "ml": [
+          "Critical",
+          0.99
+        ],
+        "dl": [
+          "Critical",
+          0.99
+        ]
+      },
+      "P2": {
+        "ml": [
+          "Low",
+          0.55
+        ],
+        "dl": [
+          "Low",
+          0.92
+        ]
+      },
+      "P3": {
+        "ml": [
+          "Low",
+          0.96
+        ],
+        "dl": [
+          "Low",
+          0.96
+        ]
+      }
+    },
+    "kb_new_facts": [
+      "DL_Risk(P1, Critical, 0.99)",
+      "DL_Risk(P2, Low, 0.92)",
+      "DL_Risk(P3, Low, 0.96)",
+      "ML_Risk(P1, Critical, 0.99)",
+      "ML_Risk(P2, Low, 0.55)",
+      "ML_Risk(P3, Low, 0.96)"
+    ],
+    "derived": [
+      "[  1] SymbolicHigh(P1)                       by S1     \u03b8={x/P1}  from HasSymptom(P1, ChestPain), LowBloodPressure(P1)",
+      "[  2] SymbolicCritical(P1)                   by S4     \u03b8={x/P1}  from LowBloodPressure(P1), LowOxygen(P1), Tachypnea(P1)",
+      "[  3] SymbolicMedium(P1)                     by S6     \u03b8={x/P1}  from Fever(P1)",
+      "[  4] SymbolicMedium(P2)                     by S6     \u03b8={x/P2}  from Fever(P2)",
+      "[  5] NeuralCritical(P1)                     by GMLc   \u03b8={x/P1, p/0.99}  from ML_Risk(P1, Critical, 0.99), GreaterEq(0.99, 0.7)",
+      "[  6] RequiresSpecialist(P1, Cardiology)     by Q5     \u03b8={x/P1}  from HasSymptom(P1, ChestPain)",
+      "[  7] LearnedHigh(P1)                        by LR1    \u03b8={x/P1}  from HasSymptom(P1, ChestPain), Tachycardia(P1)",
+      "[  8] CriticalRisk(P1)                       by F1     \u03b8={x/P1}  from NeuralCritical(P1)",
+      "[  9] HighRisk(P1)                           by F4     \u03b8={x/P1}  from SymbolicHigh(P1)",
+      "[ 10] MediumRisk(P1)                         by F7     \u03b8={x/P1}  from SymbolicMedium(P1)",
+      "[ 11] MediumRisk(P2)                         by F7     \u03b8={x/P2}  from SymbolicMedium(P2)",
+      "[ 12] RequiresICU(P1)                        by Q1     \u03b8={x/P1}  from CriticalRisk(P1)",
+      "[ 13] RequiresUrgentEvaluation(P1)           by Q3     \u03b8={x/P1}  from HighRisk(P1)",
+      "[ 14] RequiresBed(P1, ICU)                   by Q2     \u03b8={x/P1}  from RequiresICU(P1)",
+      "[ 18] RequiresSpecialist(P2, General)        by D1     \u03b8={x/P2}  from Patient(P2), \u00acRequiresSpecialist(P2, Cardiology)",
+      "[ 19] RequiresSpecialist(P3, General)        by D1     \u03b8={x/P3}  from Patient(P3), \u00acRequiresSpecialist(P3, Cardiology)",
+      "[ 20] RequiresBed(P2, Emergency)             by B2     \u03b8={x/P2}  from RiskLevel(P2, Medium)",
+      "[ 21] RequiresBed(P3, ExamRoom)              by B1     \u03b8={x/P3}  from RiskLevel(P3, Low)",
+      "[ 22] Priority(P1, 4)                        by P4     \u03b8={x/P1}  from RiskLevel(P1, Critical)",
+      "[ 23] Priority(P2, 2)                        by P2     \u03b8={x/P2}  from RiskLevel(P2, Medium)",
+      "[ 24] Priority(P3, 1)                        by P1     \u03b8={x/P3}  from RiskLevel(P3, Low)"
+    ],
+    "risk": {
+      "P1": {
+        "level": "Critical",
+        "sources": [
+          "neural",
+          "symbolic"
+        ]
+      },
+      "P2": {
+        "level": "Medium",
+        "sources": [
+          "symbolic"
+        ]
+      },
+      "P3": {
+        "level": "Low",
+        "sources": []
+      }
+    },
+    "explanations": {
+      "P1": "RiskLevel(P1, Critical)   [L4, \u03b8={x/P1}]\n  CriticalRisk(P1)   [F1, \u03b8={x/P1}]\n    NeuralCritical(P1)   [GMLc, \u03b8={x/P1, p/0.99}]\n      ML_Risk(P1, Critical, 0.99)   [fact]\n      GreaterEq(0.99, 0.7)   [builtin: true]\n",
+      "P2": "RiskLevel(P2, Medium)   [L2, \u03b8={x/P2}]\n  MediumRisk(P2)   [F7, \u03b8={x/P2}]\n    SymbolicMedium(P2)   [S6, \u03b8={x/P2}]\n      Fever(P2)   [fact]\n  \u00acHighRisk(P2)   [negation as failure]\n  \u00acCriticalRisk(P2)   [negation as failure]\n",
+      "P3": "RiskLevel(P3, Low)   [L1, \u03b8={x/P3}]\n  Patient(P3)   [fact]\n  \u00acMediumRisk(P3)   [negation as failure]\n  \u00acHighRisk(P3)   [negation as failure]\n  \u00acCriticalRisk(P3)   [negation as failure]\n"
+    },
+    "requirements": {
+      "P1": {
+        "pid": "P1",
+        "priority": 4,
+        "bed_type": "ICU",
+        "specialty": "Cardiology",
+        "waiting_since": 0
+      },
+      "P2": {
+        "pid": "P2",
+        "priority": 2,
+        "bed_type": "Emergency",
+        "specialty": "General",
+        "waiting_since": 0
+      },
+      "P3": {
+        "pid": "P3",
+        "priority": 1,
+        "bed_type": "ExamRoom",
+        "specialty": "General",
+        "waiting_since": 0
+      }
+    },
+    "active": [],
+    "allocation": {
+      "assignments": {},
+      "cost": 0.0,
+      "stats": {
+        "algo": "astar",
+        "expanded": 0,
+        "generated": 0,
+        "max_frontier": 0,
+        "time_ms": 0
+      }
+    },
+    "search_comparison": {
+      "ucs": {
+        "algo": "ucs",
+        "expanded": 0,
+        "generated": 0,
+        "max_frontier": 0,
+        "time_ms": 0
+      },
+      "astar": {
+        "algo": "astar",
+        "expanded": 0,
+        "generated": 0,
+        "max_frontier": 0,
+        "time_ms": 0
+      }
+    },
+    "plan": [],
+    "plan_detail": [],
+    "plan_stats": {
+      "algo": "A* serialized by priority",
+      "expanded": 0,
+      "time_ms": 0.0,
+      "found": true
+    },
+    "proofs": {
+      "P1": "KB \u2227 \u00acRequiresICU(P1)  \u2014 refutation by SLD resolution\n   negated goal: \u00acRequiresICU(P1)\n   resolve \u00acRequiresICU(P1) with [Q1] \u00acCriticalRisk(x_9) \u2228 RequiresICU(x_9)\n      \u03b8={x_9/P1}  \u21d2  \u00acCriticalRisk(P1)\n   resolve \u00acCriticalRisk(P1) with [F1] \u00acNeuralCritical(x_10) \u2228 CriticalRisk(x_10)\n      \u03b8={x_10/P1}  \u21d2  \u00acNeuralCritical(P1)\n   resolve \u00acNeuralCritical(P1) with [GMLc] \u00acML_Risk(x_11, Critical, p_12) \u2228 \u00acGreaterEq(p_12, 0.7) \u2228 NeuralCritical(x_11)\n      \u03b8={x_11/P1}  \u21d2  \u00acML_Risk(P1, Critical, p_12) \u2228 \u00acGreaterEq(p_12, 0.7)\n   resolve \u00acML_Risk(P1, Critical, p_12) with [fact] ML_Risk(P1, Critical, 0.99)\n      \u03b8={p_12/0.99}  \u21d2  \u00acGreaterEq(0.99, 0.7)\n   builtin GreaterEq(0.99, 0.7) = true  \u21d2  \u25a1\n   empty clause \u25a1 derived\n=> PROVED (4 resolution attempts)"
+    }
+  },
+  {
+    "kind": "end",
+    "t": 22,
+    "msg": "stopped at t=22; P1:ICU1(treated) P2:EB1(treated) P3:EB2(treated)"
+  }
+]

@@ -1,1 +1,72 @@
-% architecture — owner fills this
+% architecture — owner: Amin
+\section{Architecture}
+
+\begin{figure}[h]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[>=Stealth,
+  box/.style={draw,rounded corners,align=center,minimum height=11mm,text width=23mm,font=\small},
+  nn/.style={box,fill=orange!15}, sym/.style={box,fill=blue!10}, act/.style={box,fill=green!12},
+  lab/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[box,fill=gray!10] (in) at (0,0) {Interface\\\scriptsize JSON / UI / events};
+\node[box,fill=gray!10] (w)  at (3.3,0) {World (B1)\\\scriptsize facts + state};
+\node[nn]  (ml) at (6.6,1.5)  {ML (B3)\\\scriptsize snapshot RF};
+\node[nn]  (dl) at (6.6,-1.5) {DL (B3)\\\scriptsize GRU on history};
+\node[sym] (kb) at (9.9,0) {KB + logic (B2)\\\scriptsize gate, fusion, resolution};
+\node[sym] (s)  at (13.2,0) {Search (B4)\\\scriptsize UCS / A*};
+\node[act] (p)  at (13.2,-3.4) {Planning (B5)\\\scriptsize STRIPS};
+\node[act] (x)  at (6.6,-3.4) {Executor (B6)\\\scriptsize check pre, act};
+\draw[->] (in) -- (w);
+\draw[->] (w) -- node[lab]{facts} (kb);
+\draw[->] (w.north) |- (ml.west);
+\draw[->] (w.south) |- (dl.west);
+\draw[->] (ml.east) -| node[lab,pos=0.3]{ML\_Risk} (kb.north);
+\draw[->] (dl.east) -| node[lab,pos=0.3]{DL\_Risk} (kb.south);
+\draw[->] (kb) -- node[lab]{reqs} (s);
+\draw[->] (s) -- node[lab]{allocation} (p);
+\draw[->] (p) -- node[lab]{plan} (x);
+\draw[->] (x.west) -| node[lab,pos=0.7]{effects} (w.south west);
+\draw[->,dashed,red!70!black] (in.south) |- ($(x.south)+(0,-0.55)$) -- (x.south);
+\node[font=\scriptsize,text=red!70!black,anchor=west] at (0.2,-4.3) {event invalidates the plan $\Rightarrow$ re-run the whole chain};
+\end{tikzpicture}}
+\caption{The agent. Orange = neural components, blue = symbolic reasoning and search, green = acting.
+Each arrow is a typed contract (\texttt{er\_agent/contracts.py}).}
+\label{fig:arch}
+\end{figure}
+
+\paragraph{Contracts.} The blocks only communicate through six data contracts, which is what makes the
+integration testable and lets each block be replaced (e.g.\ stub learners in CI):
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Contract & Content \\ \midrule
+1 Facts & tuples \texttt{("Predicate", a1, ...)}; variables are strings starting with \texttt{?} \\
+2 Logic $\to$ Search & \texttt{PatientRequirement(pid, priority, bed\_type, specialty, waiting\_since)} \\
+3 Search $\to$ Planning & \texttt{Allocation(assignments, cost, stats)} \\
+4 Planning $\to$ Agent & \texttt{Action(name, args, pre, pre\_neg, add, delete)}; \texttt{validate(plan, state)} \\
+5 Events & \texttt{patient\_arrival}, \texttt{resource\_unavailable}, \texttt{resource\_available}, \texttt{vitals\_update} \\
+6 Patient input & JSON: id, age, vitals, history, symptoms \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{A loosely coupled neurosymbolic agent.} The learners never act: their outputs become facts
+(\texttt{ML\_Risk(P1, High, 0.87)}) that the rule base accepts only above a confidence threshold, then
+\emph{fuses} with conclusions of hand-written rules and of rules learned from a decision tree. Neural
+perception thus feeds symbolic reasoning, and learning also produces symbols (the learned rules). We chose this
+loose coupling over tightly coupled, differentiable approaches (e.g.\ DeepProbLog~\cite{deepproblog}) for two
+reasons: every conclusion stays explainable by a proof tree and a resolution refutation, and the inference
+engine --- unification, deduction, resolution --- remains the explicit object of study of the course.
+Decisions are made by search and planning over an explicit model of the environment; reinforcement learning,
+which targets settings without such a model, is therefore not used.
+
+\paragraph{Reproducibility.}
+\begin{Verbatim}
+pip install -e ".[dev]"
+python -m er_agent.learning.data_gen --seed 42      # datasets
+python -m er_agent.learning.ml.train                 # ML (Member 4)
+python -m er_agent.learning.dl.train                 # DL
+python experiments/search_bench.py                   # Block 4 experiments
+python -m er_agent.agent scenarios/dynamic_icu_lost.json   # full agent, decision log
+streamlit run ui/app.py                              # interactive demo
+pytest -q                                            # 49 tests
+\end{Verbatim}

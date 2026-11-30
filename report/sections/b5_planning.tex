@@ -1,1 +1,72 @@
-% b5_planning — owner fills this
+% b5_planning — Block 5: planning and decision making
+\section{Block 5 --- Planning}
+
+\subsection{Search vs.\ planning}
+Search (Block~4) answers \emph{which configuration}: who gets which bed and which doctor. Planning answers
+\emph{how}: the ordered sequence of actions that reaches that configuration from the current state, where
+every action is applicable only if its preconditions hold. For example, search decides
+``P1 $\rightarrow$ ICU1 + D1''; planning must find that D1 is assigned before the evaluation, the ICU bed reserved
+before the transfer, and the doctor released only after re-evaluation.
+
+\subsection{Action schemas (STRIPS)}
+\texttt{er\_agent/planning/strips.py}; schemas have variables and are grounded over the relevant objects.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+Action & Preconditions & Effects \\ \midrule
+\texttt{AssignDoctor(P,D)} & PatientWaiting(P), Available(D), Doctor(D) & +DoctorAssigned(P,D), $-$Available(D) \\
+\texttt{PerformUrgentEvaluation(P,D)} & DoctorAssigned(P,D), RequiresUrgentEvaluation(P), PatientWaiting(P) & +Evaluated(P), $-$PatientWaiting(P) \\
+\texttt{PerformEvaluation(P,D)} & DoctorAssigned(P,D), PatientWaiting(P), $\neg$RequiresUrgentEvaluation(P) & +Evaluated(P), $-$PatientWaiting(P) \\
+\texttt{ReserveICUBed(P,B)} & CriticalRisk(P), Available(B), Type(B,ICU), InService(B) & +Reserved(B,P), $-$Available(B) \\
+\texttt{ReserveBed(P,B)} & Available(B), Bed(B), InService(B), $\neg$Type(B,ICU) & +Reserved(B,P), $-$Available(B) \\
+\texttt{TransferPatient(P,B)} & Reserved(B,P), Evaluated(P), InService(B), $\neg$InBed(P) & +PatientIn(P,B), +InBed(P) \\
+\texttt{MovePatient(P,B,B')} & PatientIn(P,B), Reserved(B',P), Evaluated(P), InService(B') & +PatientIn(P,B'), +Available(B), $-$PatientIn(P,B), $-$Reserved(B,P), $-$Monitoring(P) \\
+\texttt{StartMonitoring(P,B)} & PatientIn(P,B), $\neg$Monitoring(P) & +Monitoring(P) \\
+\texttt{ReEvaluate(P,D)} & Monitoring(P), DoctorAssigned(P,D), $\neg$ReEvaluated(P) & +ReEvaluated(P) \\
+\texttt{ReleaseDoctor(P,D)} & DoctorAssigned(P,D), ReEvaluated(P) & +Available(D), +TreatedBy(P,D), $-$DoctorAssigned(P,D) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Preconditions mix world facts and facts \emph{derived by the reasoning layer} (\texttt{CriticalRisk},
+\texttt{RequiresUrgentEvaluation}): the planner's initial state is the KB after forward chaining. This is how
+Block~2 constrains Block~5 --- the brief's \texttt{ReserveICUBed} requires \texttt{CriticalRisk(P1)}, which is
+only true if the reasoning engine derived it. Negative preconditions are an extension of pure STRIPS.
+
+\paragraph{Goals from the allocation.} For each patient allocated bed $B$ and doctor $D$:
+$\{\texttt{PatientIn(P,B)}, \texttt{Monitoring(P)}, \texttt{TreatedBy(P,D)}\}$; reservations held on another bed
+become negative goals (the old bed must be freed). Deferred patients get no goal.
+
+\subsection{Planner}
+Forward state-space search over sets of facts, with an explored set, either BFS (shortest plan) or A$^*$
+with $h(s)=$ number of unsatisfied goal literals. This $h$ is not admissible in general (one action can achieve
+two goals), so A$^*$ is used as a fast satisficing planner; here it still returns plans of the same length as
+BFS. Two reductions keep it fast: \emph{relevance pruning} (ground only over the objects named in the goals,
+and drop actions whose static preconditions --- types, derived risk --- can never hold) and \emph{goal
+serialization}: patients' goals are planned one after the other in decreasing priority, each from the state
+reached by the previous sub-plan, with a joint plan as fallback if a sub-goal is unreachable.
+\begin{center}\small
+\begin{tabular}{lrrr}
+\toprule
+Brief's example (P1 + P2, 14-step plan) & plan length & states expanded & time (ms) \\ \midrule
+BFS, joint goals & 14 & 662 & 10.3 \\
+A$^*$, joint goals & 14 & 480 & 9.5 \\
+A$^*$, serialized by priority & 14 & \textbf{18} & \textbf{0.4} \\ \bottomrule
+\end{tabular}
+\end{center}
+Serialization is valid here because the patients' goals interact only through resources, which search has
+already split; it also puts the critical patient's actions first, which matters if the environment changes
+in the middle of the plan.
+
+\subsection{Validity}
+The plan for the brief's example:
+\begin{Verbatim}[fontsize=\scriptsize]
+AssignDoctor(P1,D1) → PerformUrgentEvaluation(P1,D1) → ReserveICUBed(P1,ICU1) → TransferPatient(P1,ICU1)
+→ StartMonitoring(P1,ICU1) → ReEvaluate(P1,D1) → ReleaseDoctor(P1,D1) → AssignDoctor(P2,D2)
+→ PerformEvaluation(P2,D2) → ReserveBed(P2,EB1) → TransferPatient(P2,EB1) → StartMonitoring(P2,EB1)
+→ ReEvaluate(P2,D2) → ReleaseDoctor(P2,D2)
+\end{Verbatim}
+\texttt{validate(plan, state)} simulates a plan and returns the index of the first non-applicable action. Tests
+check that a transfer before the reservation is rejected, that a busy doctor cannot be assigned, that losing
+ICU1 makes the plan fail exactly at \texttt{ReserveICUBed(P1,ICU1)}, and that an unreachable goal returns
+no plan. At execution time the agent re-checks every precondition against the \emph{current} world before
+acting (Block~6), so no action is ever executed with an unsatisfied precondition.

@@ -1,1 +1,61 @@
-% b1_world — owner fills this
+% b1_world — Block 1: agent, environment, knowledge representation
+\section{Block 1 --- Agent, environment and knowledge representation}
+
+\subsection{The agent}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{P}erformance & critical patients get adequate resources; low weighted waiting time; no conflicting
+assignment; efficient use of scarce resources (ICU); valid action sequences \\
+\textbf{E}nvironment & simulated emergency department: patients (vitals, history, symptoms), doctors
+(specialty), nurses, emergency beds, ICU beds, exam rooms, assignments, queues \\
+\textbf{A}ctuators & assign/release doctor, evaluate, reserve bed, transfer/move patient, start monitoring,
+re-evaluate \\
+\textbf{S}ensors & structured input (JSON / UI form), vitals updates, resource status events \\ \bottomrule
+\end{tabularx}
+\end{center}
+The environment is \emph{partially observable} (the true risk is hidden; the agent sees vitals and estimates
+risk), \emph{dynamic} (patients arrive, resources fail, vitals change while the agent acts),
+\emph{sequential}, \emph{discrete} in time and actions, and \emph{single-agent}. The agent is
+\emph{model-based} (it keeps an internal state, the World) and \emph{goal/utility-based}: goals come from
+the derived requirements and a cost function ranks configurations.
+
+\subsection{Entities, predicates and state}
+\texttt{er\_agent/world/world.py} holds the entities (\texttt{Patient}, \texttt{Resource} for doctors, nurses
+and beds) and a set of \emph{dynamic facts} created by actions. \texttt{to\_facts()} turns everything into
+first-order facts:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Kind & Predicates \\ \midrule
+Patients & \texttt{Patient(P)}, \texttt{Age(P,a)}, \texttt{HeartRate(P,v)}, \texttt{SystolicBP(P,v)},
+\texttt{OxygenSaturation(P,v)}, \texttt{Temperature(P,v)}, \texttt{RespiratoryRate(P,v)},
+\texttt{HasSymptom(P,s)} \\
+Discretized & \texttt{LowOxygen} (SpO$_2<90$), \texttt{Tachycardia} (HR$>110$), \texttt{LowBloodPressure}
+(SBP$<90$), \texttt{Fever} ($\geq38.5$°C), \texttt{Tachypnea} (RR$\geq24$), \texttt{Elderly} (age$\geq65$),
+\texttt{AlteredConsciousness} \\
+Resources & \texttt{Doctor(D)}, \texttt{Specialty(D,s)}, \texttt{Bed(B)}, \texttt{Type(B,t)},
+\texttt{InService(X)}, \texttt{Available(X)} \\
+Dynamic state & \texttt{PatientWaiting(P)}, \texttt{DoctorAssigned(P,D)}, \texttt{Evaluated(P)},
+\texttt{Reserved(B,P)}, \texttt{PatientIn(P,B)}, \texttt{InBed(P)}, \texttt{Monitoring(P)},
+\texttt{ReEvaluated(P)}, \texttt{TreatedBy(P,D)} \\
+Learner evidence & \texttt{ML\_Risk(P,level,p)}, \texttt{DL\_Risk(P,level,p)} (inserted by the agent) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Discretization happens once, in \texttt{world/thresholds.py}: the logic engine stays purely symbolic (the
+only arithmetic it evaluates is the confidence comparison of the gate).
+
+A \textbf{state} is the set of facts at a given tick. The brief's initial state (three waiting patients, two
+doctors, two emergency beds, one ICU bed) is \texttt{scenarios/base\_example.json}; it yields 60 base facts.
+\texttt{Available(X)} is never stored: it is emitted iff the resource is \emph{in service} (environment)
+\emph{and} not busy (agent). This separates the two causes of unavailability, so an environment event
+(\texttt{resource\_unavailable}) and an agent action (\texttt{delete Available(D)}) can never contradict each
+other. When a resource is lost, reservations and occupancy on it are voided.
+
+\subsection{Interface and dynamics}
+Information enters through JSON scenarios (with \texttt{"extends"} to reuse a base scenario), through the
+Streamlit form (new patient, vitals update, make resource unavailable/available), or programmatically
+(\texttt{Agent.inject(Event)}). All paths call the same \texttt{World.apply\_event}, which converts the input
+into facts. Actions change the state through \texttt{World.apply\_action}, which first checks the action's
+preconditions against the current facts (plus facts derived by the reasoning layer).

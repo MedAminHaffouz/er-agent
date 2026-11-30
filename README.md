@@ -8,6 +8,22 @@ One agent that cooperates across: knowledge representation → ML/DL risk eviden
 (unification, deduction, resolution) → search (resource allocation) → planning (action sequence) →
 replanning when the environment changes.
 
+## Quick start
+
+```bash
+pip install -e ".[dev]"
+python -m er_agent.learning.data_gen --seed 42     # datasets (seconds)
+python -m er_agent.learning.ml.train                # ML model, ~4 min (120 MB, not in git)
+# DL models (models/dl_*.pt) are committed; retrain with: python -m er_agent.learning.dl.train
+python -m er_agent.agent scenarios/dynamic_icu_lost.json    # full agent + decision log
+streamlit run ui/app.py                             # interactive demo
+python experiments/search_bench.py                  # Block 4 experiments
+pytest -q                                           # 49 tests (agent tests use stub learners)
+cd report && latexmk -pdf main.tex                  # report
+```
+
+See `docs/DEMO.md` for the 5-minute demo script and `docs/architecture.mmd` for the diagram.
+
 ## Setup
 
 ```bash

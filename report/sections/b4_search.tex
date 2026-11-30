@@ -1,1 +1,98 @@
-% b4_search — owner fills this
+% b4_search — Block 4: search and resource allocation
+\section{Block 4 --- Search and resource allocation}
+
+\subsection{Formulation}
+The input is the list of \texttt{PatientRequirement}s derived by Block~2 for the patients that still need
+care, the free resources, and the resources each patient already holds from an earlier plan
+(\texttt{er\_agent/search/allocation.py}). Search never re-derives risk: requirements come only from the KB.
+\begin{itemize}
+  \item \textbf{Order.} Patients are decided one at a time by decreasing priority, then longest waiting.
+  \item \textbf{State} $(i,U)$: index of the next patient to decide and the set $U$ of resources already used.
+  The cost of the remaining decisions depends only on $(i,U)$, so this state is sufficient for optimal search.
+  \item \textbf{Initial state} $(0,\emptyset)$. \textbf{Goal test}: $i=n$ (every patient decided).
+  \item \textbf{Actions} for patient $i$: \texttt{Assign(P, bed, doctor)} for each compatible free bundle (a
+  patient keeps its held doctor; it may keep or change its held bed), or \texttt{Defer(P)}.
+  \item \textbf{Transition}: the bundle's resources join $U$, so a resource can never be assigned twice ---
+  a hard constraint by construction.
+\end{itemize}
+Requirement mismatches are \emph{soft} constraints, penalised by the cost function. This is a deliberate choice
+for a dynamic environment: if the only ICU bed is lost, a hard ``critical $\Rightarrow$ ICU'' constraint would
+leave the problem without solution and the agent stuck; with soft constraints the best degraded allocation
+(emergency bed under monitoring) is found and the patient is upgraded when an ICU bed comes back (Block~6).
+
+\paragraph{Cost function.} With $w=$ waiting time and $\pi=$ priority:
+\[
+c(\texttt{Defer}) = W_\pi\,(1+0.05\,w),\qquad W_4=100,\ W_3=40,\ W_2=15,\ W_1=5
+\]
+\[
+c(\texttt{Assign}) = \mathrm{bed}(\text{required},\text{given}) + \mathrm{doc}(\text{required},\text{given})
+ + 3\cdot[\text{patient moves}] + 2\cdot[\text{changes previous decision}]
+\]
+with $\mathrm{bed}$: ICU$\to$Emergency $=40$, ICU$\to$ExamRoom $=60$, Emergency$\to$ExamRoom $=20$ (these
+downgrades are multiplied by $1+0.05\,w$), Emergency$\to$ICU $=25$, ExamRoom$\to$ICU $=30$,
+ExamRoom$\to$Emergency $=3$, exact match $=0$; and $\mathrm{doc}$: Cardiology case to a generalist $=6$,
+general case to a specialist $=2$, other mismatch $=8$.
+
+Why this is meaningful: deferring a critical patient is the worst outcome and costs more than any degraded
+placement (100 $>$ 40), so critical patients are always served first; using the ICU for a non-critical patient
+has an opportunity cost (25); unmet needs grow with waiting time, which also breaks ties in favour of the
+patient who has waited longest; moving a patient and changing an earlier decision have small costs, so
+the agent does not reshuffle the department on a tie (minimal perturbation of plans).
+
+\subsection{Algorithms and heuristics}
+Uniform Cost Search expands by $g(n)$; A$^*$ by $f(n)=g(n)+h(n)$; greedy best-first by $h(n)$ alone. All use
+an explored set and goal test on expansion.
+\begin{itemize}
+  \item $h_1(i,U)=\sum_{j\geq i}\min_{o\in\mathrm{options}_j(U)} c(j,o)$: every remaining patient pays at least
+  its cheapest option given the resources free \emph{now}.
+  \textbf{Admissible}: the free pool only shrinks along a path, so the true cost of patient $j$ is at least this
+  minimum; summing lower bounds gives a lower bound. \textbf{Consistent}: deciding patient $i$ with option $o$
+  costs $c(i,o)\geq\min_o c(i,o)$ and can only increase the other terms' minima, so $h_1(n)\leq c(n,n')+h_1(n')$.
+  \item $h_2$: the same bound ignoring doctors (bed or defer only) --- a relaxation, $h_2\leq h_1$, cheaper to
+  compute.
+\end{itemize}
+Both properties are also checked numerically: on 25 random instances A$^*$ and UCS return the brute-force
+optimum and $h_2(s_0)\leq h_1(s_0)\leq C^*$ (\texttt{tests/test\_search.py}).
+\textbf{Symmetry breaking}: identical free resources (same type, not held) are interchangeable, so only one
+representative per type is branched on.
+
+\subsection{Experiments}
+\texttt{experiments/search\_bench.py}: random instances with $n$ patients, $0.7n$ beds and $0.6n$ doctors (scarce),
+10 seeds per size. UCS and both A$^*$ variants always return the same cost (asserted), i.e.\ they are optimal.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rlrrr}
+\toprule
+$n$ & algorithm & nodes expanded & time (ms) & cost / optimal \\ \midrule
+9 & UCS & 68.2 & 0.57 & 1.000 \\
+9 & A$^*(h_1)$ & 51.1 & 2.79 & 1.000 \\
+9 & A$^*(h_2)$ & 56.4 & 2.75 & 1.000 \\
+9 & Greedy$(h_1)$ & 86.8 & 6.44 & 3.358 \\ \midrule
+13 & UCS & 149.8 & 1.57 & 1.000 \\
+13 & A$^*(h_1)$ & \textbf{113.4} & 12.35 & 1.000 \\
+13 & Greedy$(h_1)$ & 476.3 & 55.35 & 4.279 \\ \midrule
+9 (no symmetry) & UCS & 817.8 & 8.09 & 1.000 \\
+9 (no symmetry) & A$^*(h_1)$ & 672.1 & 32.26 & 1.000 \\ \bottomrule
+\end{tabular}
+\caption{Means over 10 instances (full table: \texttt{experiments/search/results.md}).}
+\end{table}
+
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{figures/search_expanded.png}
+\caption{Nodes expanded vs.\ number of patients (log scale).}
+\end{figure}
+
+\paragraph{Discussion.}
+(i) A$^*(h_1)$ expands about 25\% fewer nodes than UCS and $h_1$ dominates $h_2$, as theory predicts for
+the more informed heuristic. (ii) In wall-clock time UCS is faster: computing $h_1$ scans every remaining
+patient's options at each node, $O(n\cdot|\text{options}|)$, which outweighs the saved expansions at these
+sizes. A$^*$ pays off when expansions are expensive or the space is larger; an incremental $h$ would remove
+the overhead. (iii) Greedy best-first is not optimal and here badly so (3--7$\times$ the optimal cost): deferring
+a patient keeps resources free, which \emph{lowers} $h$, so the greedy search defers everyone --- a clear
+illustration of why A$^*$ adds $g$. (iv) Symmetry breaking matters more than the heuristic: 13$\times$ fewer
+expansions at $n=9$.
+
+\paragraph{On the brief's example} (P1 critical/cardiology, P2 medium, P3 low; 2 doctors, 2 emergency beds,
+1 ICU bed): optimal cost 5.0 --- P1 $\rightarrow$ ICU1 + D1, P2 $\rightarrow$ EB1 + D2, P3 deferred (no doctor
+left; it is served at the next cycle when a doctor is released).

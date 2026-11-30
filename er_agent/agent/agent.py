@@ -234,26 +234,40 @@ class Agent:
         self._log("execute", str(a))
         return True
 
-    def run(self, max_t: int = 80) -> list[dict]:
+    # ------------------------------------------------------------------ main loop (stepwise for the UI)
+    def start(self) -> None:
+        self._pending = list(self.world.events)
         self.cycle("initial perception")
-        events = list(self.world.events)
-        while self.world.t < max_t:
-            self.world.t += 1
-            reasons = [r for ev in [e for e in events if e.t == self.world.t] if (r := self.handle_event(ev))]
-            events = [e for e in events if e.t > self.world.t]
-            if reasons:
-                self.cycle("; ".join(reasons))
+
+    def inject(self, ev) -> None:
+        """Event coming from the interface (applied now, at the current tick)."""
+        ev.t = self.world.t
+        r = self.handle_event(ev)
+        if r:
+            self.cycle(r)
+
+    def tick(self) -> bool:
+        """One time step: scenario events at t, then one action. Returns False when the agent is idle
+        (no plan, nothing changed, no pending scenario events)."""
+        self.world.t += 1
+        now = [e for e in self._pending if e.t == self.world.t]
+        self._pending = [e for e in self._pending if e.t > self.world.t]
+        reasons = [r for ev in now if (r := self.handle_event(ev))]
+        if reasons:
+            self.cycle("; ".join(reasons))
+        if self.plan:
+            return self.step()
+        # plan finished: anyone still waiting that could now be served?
+        if self.world.to_facts() != self._last_cycle_state:
+            self.cycle("plan complete — re-evaluating waiting patients")
             if self.plan:
-                self.step()
-                continue
-            # plan finished: anyone still waiting that could now be served?
-            if self.world.to_facts() != self._last_cycle_state:
-                self.cycle("plan complete — re-evaluating waiting patients")
-                if self.plan:
-                    self.step()
-                    continue
-            if not events:
-                break
+                return self.step()
+        return bool(self._pending)
+
+    def run(self, max_t: int = 80) -> list[dict]:
+        self.start()
+        while self.world.t < max_t and self.tick():
+            pass
         self._log("end", f"stopped at t={self.world.t}; " + self.status_line())
         return self.log
 

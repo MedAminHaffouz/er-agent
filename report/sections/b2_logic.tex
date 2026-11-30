@@ -1,1 +1,118 @@
-% b2_logic — owner fills this
+% b2_logic — Block 2: logical reasoning, deduction, unification, resolution
+\section{Block 2 --- Logical reasoning: deduction, unification, resolution}
+
+The inference engine is written from scratch (\texttt{er\_agent/logic/}, about 350 lines) so that each
+mechanism required by the brief is visible and traceable.
+
+\subsection{Knowledge base}
+The KB contains the facts of Block~1, the learners' evidence, and 44 rules (definite clauses
+$p_1\wedge\dots\wedge p_n\rightarrow c$) organised in four groups:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+Group & \# & Examples \\ \midrule
+Symbolic & 8 & S1: \texttt{HasSymptom(x,ChestPain)} $\wedge$ \texttt{LowBloodPressure(x)} $\rightarrow$ \texttt{SymbolicHigh(x)} \\
+& & S4: \texttt{LowBloodPressure(x)} $\wedge$ \texttt{LowOxygen(x)} $\wedge$ \texttt{Tachypnea(x)} $\rightarrow$ \texttt{SymbolicCritical(x)} \\
+Neural gate & 7 & GDLc: \texttt{DL\_Risk(x,Critical,p)} $\wedge$ \texttt{GreaterEq(p,0.7)} $\rightarrow$ \texttt{NeuralCritical(x)} \\
+& & GMLx: \texttt{ML\_Risk(x,High,p)} $\wedge$ \texttt{GreaterEq(p,0.5)} $\wedge$ \texttt{HasSymptom(x,ChestPain)} $\rightarrow$ \texttt{NeuralHigh(x)} \\
+Learned & 5 & LR1: \texttt{HasSymptom(x,ChestPain)} $\wedge$ \texttt{Tachycardia(x)} $\rightarrow$ \texttt{LearnedHigh(x)} (Block 3) \\
+Fusion & 7 & F1: \texttt{NeuralCritical(x)} $\rightarrow$ \texttt{CriticalRisk(x)}; F2: \texttt{SymbolicCritical(x)} $\rightarrow$ \texttt{CriticalRisk(x)} \\
+Requirements & 17 & Q1: \texttt{CriticalRisk(x)} $\rightarrow$ \texttt{RequiresICU(x)}; Q5: \texttt{HasSymptom(x,ChestPain)} $\rightarrow$ \texttt{RequiresSpecialist(x,Cardiology)} \\
+& & L3: \texttt{HighRisk(x)} $\wedge\neg$\texttt{CriticalRisk(x)} $\rightarrow$ \texttt{RiskLevel(x,High)};\; P4: \texttt{RiskLevel(x,Critical)} $\rightarrow$ \texttt{Priority(x,4)} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Keeping \texttt{Neural*}, \texttt{Symbolic*} and \texttt{Learned*} as separate intermediate predicates is what
+makes the provenance of every risk level explicit: the agent reports, for each patient, whether the level
+rests on neural evidence, symbolic rules, learned rules, or several of them.
+
+\paragraph{Conflict policy and stratified negation.} When sources disagree, the most severe level wins
+(under-triage is the costly error). This is expressed with negation as failure in a higher stratum: rules of
+stratum~0 are definite; stratum~1 computes \texttt{RiskLevel} and defaults (e.g.\ \texttt{RequiresSpecialist(x,General)}
+if not \texttt{RequiresSpecialist(x,Cardiology)}) under the closed-world assumption on stratum~0; stratum~2
+derives bed type and priority from \texttt{RiskLevel}. Stratification guarantees a unique, well-defined
+result.
+
+\subsection{Unification}
+\texttt{unify(x, y, θ)} implements Robinson's algorithm with the occurs check. Atoms are compound terms whose
+functor is the predicate. Examples from \texttt{tests/test\_logic.py}:
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+$x$ & $y$ & result \\ \midrule
+\texttt{RequiresSpecialist(?x,Cardiology)} & \texttt{RequiresSpecialist(P1,Cardiology)} & $\{x/P1\}$ \\
+\texttt{A(?x,B)} & \texttt{A(P1,C)} & fail (constant clash) \\
+\texttt{A(?x,?x)} & \texttt{A(P1,P2)} & fail ($x$ cannot be P1 and P2) \\
+\texttt{?x} & \texttt{f(?x)} & fail (occurs check) \\ \bottomrule
+\end{tabular}
+\end{center}
+Rules are \emph{standardized apart} (fresh variables $x\_1, x\_2,\dots$) at each use in resolution.
+
+\subsection{Deduction: forward chaining with provenance}
+\texttt{KB.forward\_chain()} applies the rules stratum by stratum until fixpoint, matching premises left to right
+by unification against an index of facts. Built-ins (\texttt{GreaterEq}) are evaluated once their arguments are
+ground. Each new fact stores its derivation (rule, ground premises, $\theta$). On the brief's example
+(\texttt{ML\_Risk(P1,High,0.87)}, \texttt{DL\_Risk(P1,Critical,0.91)}) the engine derives 25 facts; excerpt
+of the trace:
+\begin{Verbatim}[fontsize=\scriptsize]
+ #   derived fact              rule  substitution        premises
+[ 1] SymbolicHigh(P1)          S1   {x/P1}          HasSymptom(P1,ChestPain), LowBloodPressure(P1)
+[ 2] SymbolicCritical(P1)      S4   {x/P1}          LowBloodPressure(P1), LowOxygen(P1), Tachypnea(P1)
+[ 5] NeuralHigh(P1)            GMLh {x/P1,p/0.87}   ML_Risk(P1,High,0.87), GreaterEq(0.87,0.7)
+[ 6] NeuralCritical(P1)        GDLc {x/P1,p/0.91}   DL_Risk(P1,Critical,0.91), GreaterEq(0.91,0.7)
+[ 8] LearnedHigh(P1)           LR1  {x/P1}          HasSymptom(P1,ChestPain), Tachycardia(P1)
+[ 9] CriticalRisk(P1)          F1   {x/P1}          NeuralCritical(P1)
+[13] RequiresICU(P1)           Q1   {x/P1}          CriticalRisk(P1)
+[16] RiskLevel(P1,Critical)    L4   {x/P1}          CriticalRisk(P1)
+[17] RiskLevel(P2,Medium)      L2   {x/P2}          MediumRisk(P2), ¬HighRisk(P2), ¬CriticalRisk(P2)
+[23] Priority(P1,4)            P4   {x/P1}          RiskLevel(P1,Critical)
+\end{Verbatim}
+\texttt{explain(f)} prints the proof tree of any derived fact:
+\begin{Verbatim}
+RequiresICU(P1)   [Q1, θ={x/P1}]
+  CriticalRisk(P1)   [F1, θ={x/P1}]
+    NeuralCritical(P1)   [GDLc, θ={x/P1, p/0.91}]
+      DL_Risk(P1, Critical, 0.91)   [fact]
+      GreaterEq(0.91, 0.7)   [builtin: true]
+\end{Verbatim}
+The important point required by the brief: \texttt{CriticalRisk(P1)} and \texttt{RequiresICU(P1)} are
+\emph{derived}, never inserted; the learners only contribute \texttt{ML\_Risk}/\texttt{DL\_Risk}.
+
+\subsection{Resolution}
+\texttt{ask(kb, query)} proves a query by \emph{refutation}: it adds $\neg Q$ and searches for the empty clause.
+Rules are converted to clausal form ($\neg p_1\vee\dots\vee\neg p_n\vee c$). For a Horn KB we use SLD resolution
+(linear input resolution with the negated goal as set of support), which is refutation-complete for definite
+clauses; a variant check on ancestor goals prevents loops. Queries with variables return their bindings
+(answer extraction: \texttt{RequiresICU(?p)} $\Rightarrow$ $\{p/P1\}$). Trace for \texttt{RequiresICU(P1)?}:
+\begin{Verbatim}[fontsize=\footnotesize]
+KB ∧ ¬RequiresICU(P1)  — refutation by SLD resolution
+   negated goal: ¬RequiresICU(P1)
+   resolve ¬RequiresICU(P1) with [Q1] ¬CriticalRisk(x_1) ∨ RequiresICU(x_1)
+      θ={x_1/P1}  ⇒  ¬CriticalRisk(P1)
+   resolve ¬CriticalRisk(P1) with [F1] ¬NeuralCritical(x_2) ∨ CriticalRisk(x_2)
+      θ={x_2/P1}  ⇒  ¬NeuralCritical(P1)
+   resolve ¬NeuralCritical(P1) with [GDLc] ¬DL_Risk(x_5, Critical, p_6) ∨ ¬GreaterEq(p_6, 0.7)
+                                          ∨ NeuralCritical(x_5)
+      θ={x_5/P1}  ⇒  ¬DL_Risk(P1, Critical, p_6) ∨ ¬GreaterEq(p_6, 0.7)
+   resolve ¬DL_Risk(P1, Critical, p_6) with [fact] DL_Risk(P1, Critical, 0.91)
+      θ={p_6/0.91}  ⇒  ¬GreaterEq(0.91, 0.7)
+   builtin GreaterEq(0.91, 0.7) = true  ⇒  □
+=> PROVED (6 resolution attempts)
+\end{Verbatim}
+For \texttt{RequiresICU(P3)?} no refutation exists (18 attempts) and the engine answers \emph{not proved}.
+Resolution works on the definite part of the KB (base facts + stratum-0 rules); conclusions that depend on
+negation as failure (defaults, \texttt{RiskLevel}) are produced by forward chaining. The agent runs this
+proof for every critical patient at each cycle and shows it in the UI.
+
+\subsection{Integration with the learners: the confidence gate}
+The brief requires that the KB does not stay isolated from Block~3. The gate rules are the interface: a
+prediction becomes a \texttt{Neural*} fact only if $p\geq0.7$ (0.5 when corroborated by chest pain, the
+brief's ``ML high risk + chest pain'' rule). Two consequences, both tested:
+\begin{itemize}
+  \item \textbf{Fallback.} With \texttt{DL\_Risk(P1,Critical,0.5)} the gate does not fire, yet
+  \texttt{CriticalRisk(P1)} is still derived through S4 (low BP, low SpO$_2$, tachypnea) and its provenance
+  is \{symbolic\}. The agent degrades gracefully when the learners are not confident.
+  \item \textbf{Neural evidence the rules miss.} In the deterioration scenario (Block~6), at $t=2$ P2 has no
+  rule-based critical sign and the ML model is unsure (High, 0.50 --- ignored), but the GRU reads the trend
+  (Critical, 0.98): \texttt{CriticalRisk(P2)} rests on \{neural\} only, and re-allocation follows.
+\end{itemize}

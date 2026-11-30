@@ -1,0 +1,110 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{newunicodechar}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[hidelinks]{hyperref}
+
+% unicode symbols used in the engine's traces
+\newunicodechar{¬}{\ensuremath{\neg}}
+\newunicodechar{∨}{\ensuremath{\vee}}
+\newunicodechar{∧}{\ensuremath{\wedge}}
+\newunicodechar{θ}{\ensuremath{\theta}}
+\newunicodechar{□}{\ensuremath{\Box}}
+\newunicodechar{⇒}{\ensuremath{\Rightarrow}}
+\newunicodechar{→}{\ensuremath{\rightarrow}}
+\newunicodechar{—}{---}
+\newunicodechar{≥}{\ensuremath{\geq}}
+\newunicodechar{≤}{\ensuremath{\leq}}
+
+\fvset{fontsize=\small,frame=single,framesep=2mm}
+\graphicspath{{./}{figures/}}
+
+\title{\textbf{Integrated Intelligent Agent for Emergency Management}\\[2mm]
+\large GL4 --- Artificial Intelligence --- INSAT}
+\author{Mohamed Amin Haffouz \and Member 2 \and Member 3 \and Member 4 \and Member 5}
+\date{December 1, 2026}
+
+\begin{document}
+\sloppy\emergencystretch=3em
+\maketitle
+
+\begin{center}
+\fbox{\parbox{0.9\linewidth}{\centering\small
+\textbf{Educational simulation only.} The system is a decision-support prototype on synthetic data.
+It does not provide real medical diagnosis or treatment recommendations.}}
+\end{center}
+
+\begin{abstract}
+We build one agent that assists resource decisions in a simulated emergency department by making the
+classical AI techniques of the course cooperate. Patients and resources are represented as first-order facts;
+a tabular Random Forest (snapshot) and a GRU (vitals trajectory) produce risk evidence that enters the
+knowledge base as confidence-gated facts; a hand-written inference engine performs unification, stratified
+forward chaining and resolution refutation to derive priorities and resource requirements; a state-space
+search (UCS, A$^*$) selects an allocation of beds and doctors; a STRIPS planner orders the actions that
+implement it; and the agent monitors the environment, detecting when an event invalidates its plan and
+re-running the whole chain. Three scenarios (static, resource loss + new critical patient, deterioration)
+show the decision emerging from the interaction of the components rather than from any single one.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+The brief asks a single question: \emph{can different AI techniques cooperate within one intelligent agent to
+make decisions in a complex and dynamic environment?} Our answer is an agent built as a pipeline of
+contracts. Each block owns one question --- what do I know (Block~1), what can I conclude (Block~2), what can
+I learn from data (Block~3), which configuration should I choose (Block~4), which actions achieve it
+(Block~5) --- and Block~6 closes the loop: it perceives changes and re-asks every question when the answer
+may have changed. The code (Python, no LLM) is in the repository \texttt{er-agent}; every number in this
+report is produced by a script in that repository with a fixed seed.
+
+\input{sections/architecture}
+\input{sections/b1_world}
+\input{sections/b2_logic}
+\input{sections/b3_ml_dl}
+\input{sections/b4_search}
+\input{sections/b5_planning}
+\input{sections/b6_integration}
+
+\section{Conclusion}
+The final agent satisfies the brief's central requirement: no component decides alone. The learners
+provide evidence, the logic engine interprets it together with explicit and learned rules (and can prove
+each conclusion by resolution), search chooses a configuration under constraints and costs, planning
+turns it into a valid action sequence, and the agent re-runs the chain whenever the world changes --- a new
+critical patient, a lost ICU bed, a deteriorating trajectory, or a resource that comes back.
+The most instructive results are the interfaces: the confidence gate makes the neural/symbolic boundary
+explicit and auditable; the DL model catches deterioration one tick before the snapshot model is confident;
+goal serialization makes planning 25$\times$ cheaper; and plan validation turns a failed precondition into
+a principled replanning trigger.
+
+\paragraph{Main limitations.} Synthetic data (the ML model does not transfer to real triage data, Block~3);
+a hand-tuned cost function; one-shot allocation (time is handled by replanning, not by scheduling); a
+deterministic simulated environment. Natural extensions are a scheduling formulation (CSP over time
+slots), probabilistic reasoning over the learners' outputs, and evaluation with clinicians.
+
+\paragraph{Contributions.}
+Member 4: synthetic datasets, ML models, calibration, real-data evaluation, learned rules.
+Amin: contracts, DL models, integration (agent loop, replanning), demo UI, and the remaining blocks
+(world model, logic engine, search, planning) after the team redistributed the work.
+% EDIT: adjust to what each member actually did before submitting.
+
+\begin{thebibliography}{9}
+\bibitem{aima} S.~Russell, P.~Norvig. \emph{Artificial Intelligence: A Modern Approach}, 2nd ed. Prentice Hall, 2003.
+\bibitem{news2} Royal College of Physicians. \emph{National Early Warning Score (NEWS) 2}, 2017.
+\bibitem{ktas} S.-H.~Moon et al. Triage accuracy and causes of mistriage using the Korean Triage and Acuity
+Scale. \emph{PLOS ONE} 14(9):e0216972, 2019.
+\bibitem{gru} K.~Cho et al. Learning phrase representations using RNN encoder--decoder for statistical machine
+translation. \emph{EMNLP}, 2014.
+\bibitem{lstm} S.~Hochreiter, J.~Schmidhuber. Long short-term memory. \emph{Neural Computation} 9(8), 1997.
+\bibitem{ns} A.~d'Avila Garcez, L.~Lamb. Neurosymbolic AI: the 3rd wave. \emph{Artificial Intelligence Review}, 2023.
+\bibitem{deepproblog} R.~Manhaeve et al. DeepProbLog: neural probabilistic logic programming. \emph{NeurIPS}, 2018.
+\end{thebibliography}
+\end{document}

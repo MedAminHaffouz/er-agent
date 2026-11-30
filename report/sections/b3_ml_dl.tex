@@ -268,10 +268,50 @@ much more than ten features.
 \end{itemize}
 
 \subsection{Deep learning on vitals history}
-% TODO(Amin): GRU / LSTM on data/temporal.npz, last-step baseline, paired-trajectory experiment.
+\paragraph{Setup.} \texttt{er\_agent/learning/dl/}. Input: a variable-length sequence of the five vitals
+(5--12 steps), standardised with training statistics. Model: a recurrent encoder (GRU~\cite{gru} or
+LSTM~\cite{lstm}, hidden size 64, packed sequences so padding is ignored) whose last hidden state is
+concatenated with the last observed step and fed to a 2-layer classifier over the four risk levels.
+Class-weighted cross-entropy, Adam ($3\cdot10^{-3}$), gradient clipping, 40 epochs, best epoch on validation
+macro-F1. The split is grouped by pair, so the two members of a trajectory pair are never separated between
+train and test (2\,708 / 475 / 817 sequences). Baseline: logistic regression on the \emph{last step only}
+--- exactly the information a snapshot model has. Training takes about 30\,s on CPU.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+Model & Acc. & Macro-F1 & Recall Critical & ECE & Pair acc. & Pairs separated \\ \midrule
+Last step (log.\ reg.) & 0.704 & 0.694 & 0.797 & 0.048 & 0.459 & 0.000 \\
+GRU (deployed) & \textbf{0.761} & \textbf{0.753} & \textbf{0.902} & \textbf{0.044} & 0.608 & 0.722 \\
+LSTM & 0.760 & 0.746 & 0.882 & 0.061 & \textbf{0.619} & \textbf{0.753} \\ \bottomrule
+\end{tabular}
+\caption{Temporal test set (817 sequences, 97 complete pairs). ``Pairs separated'' = fraction of pairs whose
+two members receive different predictions; 88.7\% of test pairs truly have different labels.}
+\label{tab:dl}
+\end{table}
+
+\paragraph{Results.} The recurrent models beat the snapshot baseline on every metric, most importantly on
+Critical recall (0.90 vs.\ 0.80), the error that matters for triage. The paired experiment isolates the
+reason: on pairs with \emph{identical} last-step vitals the baseline separates 0\% of pairs by construction,
+whereas the GRU separates 72\% and the LSTM 75\%. GRU and LSTM are statistically indistinguishable here; we
+deploy the GRU (fewer parameters, best calibration, best Critical recall). Its ECE of 0.044 matters because the
+KB thresholds its probability at 0.7.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/dl_pair_example.png}
+  \includegraphics[width=\linewidth]{figures/dl_confusion.png}
+  \caption{Top: one test pair --- same final vitals, opposite trajectories, different true labels.
+  Bottom: confusion matrices on the temporal test set.}
+\end{figure}
+
+\paragraph{Limitations.} The trajectories are synthetic and smooth; real vitals are irregularly sampled and
+noisy, so a time-aware model (time deltas as input) would be needed. A new arrival has a one-step history, in
+which case the DL output reduces to a snapshot and the gate plus symbolic rules carry the decision.
 
 \subsection{Roles of ML and DL in the agent}
-% Joint paragraph (Member 4 + Amin). TODO(Amin): add the DL numbers marked [DL] once the GRU/LSTM runs are final.
+% Joint paragraph (Member 4 + Amin).
 
 The two learners answer different questions and enter the reasoning the same way: as facts the logic engine
 weighs against its own rules.
@@ -283,8 +323,8 @@ weighs against its own rules.
   above. Its blind spot is time. On the 400 trajectory pairs with identical last-step vitals it must give both
   patients the same answer, although their labels differ in 88\% of pairs.
   \item \textbf{DL (GRU/LSTM on the history) — ``where is the patient going?''} It reads the whole vitals
-  sequence, so it separates a deteriorating patient from a recovering one with the same current vitals [DL:
-  accuracy on the paired subset vs.\ the last-step baseline]. It needs a history, which a new arrival does
+  sequence, so it separates a deteriorating patient from a recovering one with the same current vitals (72\% of
+  test pairs separated vs.\ 0\% for the last-step baseline, Table~\ref{tab:dl}). It needs a history, which a new arrival does
   not have, and it is less interpretable.
 \end{itemize}
 
@@ -294,7 +334,8 @@ meaning. When they disagree, the engine takes the most severe level, because und
 The dynamic scenarios show this. In \texttt{dynamic\_deterioration}, the ML model scores P2 as
 (Low, 0.55) at $t=0$, (High, 0.50) at $t=2$ and (Critical, 0.88) at $t=3$. At $t=2$ the snapshot already
 points the right way, but at 0.50 it is below the KB threshold and is ignored; only at $t=3$ does ML trigger
-\texttt{CriticalRisk}. A confident trend signal at $t=2$ would gain one tick [DL: DL\_Risk(P2) at $t=2$]. Once
+\texttt{CriticalRisk}. The GRU, which reads the trend, already gives (Critical, 0.98) at $t=2$: the agent re-allocates one tick
+earlier than ML alone would allow. Once
 \texttt{CriticalRisk(P2)} is derived, the logic engine re-derives \texttt{RequiresBed} and search and planning
 re-allocate.
 

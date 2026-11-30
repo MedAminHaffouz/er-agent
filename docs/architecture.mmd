@@ -1,0 +1,14 @@
+flowchart LR
+    IN["Interface<br/>JSON / UI / events"] --> W["World (B1)<br/>facts + state"]
+    W --> ML["ML (B3)<br/>snapshot RF"]
+    W --> DL["DL (B3)<br/>GRU on history"]
+    W -- facts --> KB["KB + logic (B2)<br/>gate · fusion · resolution"]
+    ML -- "ML_Risk(P,l,p)" --> KB
+    DL -- "DL_Risk(P,l,p)" --> KB
+    KB -- requirements --> S["Search (B4)<br/>UCS / A*"]
+    S -- allocation --> P["Planning (B5)<br/>STRIPS"]
+    P -- plan --> X["Executor (B6)<br/>check preconditions, act"]
+    X -- effects --> W
+    IN -. "event invalidates plan ⇒ re-run whole chain" .-> X
+    classDef nn fill:#fde3c8,stroke:#c77; classDef sym fill:#dde6fb,stroke:#57a; classDef act fill:#dcf3dc,stroke:#5a5
+    class ML,DL nn; class KB,S sym; class P,X act

@@ -1,0 +1,183 @@
+Educational simulation only. No real medical diagnosis or treatment recommendation.
+
+=================== CYCLE 1 (t=0) — initial perception
+  evidence (ML snapshot / DL trajectory):
+    P1: ML Critical 0.99 | DL Critical 0.99  -> fused Critical  sources=['neural', 'symbolic']
+    P2: ML Low 0.55 | DL Low 0.92  -> fused Medium  sources=['symbolic']
+    P3: ML Low 0.96 | DL Low 0.96  -> fused Low  sources=[]
+  requirements (from KB):
+    P1: prio 4, bed ICU, Cardiology
+    P2: prio 2, bed Emergency, General
+    P3: prio 1, bed ExamRoom, General
+  allocation  cost=5.0  [A*(h1)]
+    P1 -> ICU1 + D1
+    P2 -> EB1 + D2
+    P3 -> DEFERRED
+  search comparison: UCS: 3 exp  A*(h1): 3 exp  A*(h2): 3 exp
+  plan (14 steps, A* serialized by priority, 18 expanded): AssignDoctor(P1, D1) → PerformUrgentEvaluation(P1, D1) → ReserveICUBed(P1, ICU1) → TransferPatient(P1, ICU1) → StartMonitoring(P1, ICU1) → ReEvaluate(P1, D1) → ReleaseDoctor(P1, D1) → AssignDoctor(P2, D2) → PerformEvaluation(P2, D2) → ReserveBed(P2, EB1) → TransferPatient(P2, EB1) → StartMonitoring(P2, EB1) → ReEvaluate(P2, D2) → ReleaseDoctor(P2, D2)
+  resolution proof for RequiresICU(P1):
+    KB ∧ ¬RequiresICU(P1)  — refutation by SLD resolution
+       negated goal: ¬RequiresICU(P1)
+       resolve ¬RequiresICU(P1) with [Q1] ¬CriticalRisk(x_1) ∨ RequiresICU(x_1)
+          θ={x_1/P1}  ⇒  ¬CriticalRisk(P1)
+       resolve ¬CriticalRisk(P1) with [F1] ¬NeuralCritical(x_2) ∨ CriticalRisk(x_2)
+          θ={x_2/P1}  ⇒  ¬NeuralCritical(P1)
+       resolve ¬NeuralCritical(P1) with [GMLc] ¬ML_Risk(x_3, Critical, p_4) ∨ ¬GreaterEq(p_4, 0.7) ∨ NeuralCritical(x_3)
+          θ={x_3/P1}  ⇒  ¬ML_Risk(P1, Critical, p_4) ∨ ¬GreaterEq(p_4, 0.7)
+       resolve ¬ML_Risk(P1, Critical, p_4) with [fact] ML_Risk(P1, Critical, 0.99)
+          θ={p_4/0.99}  ⇒  ¬GreaterEq(0.99, 0.7)
+       builtin GreaterEq(0.99, 0.7) = true  ⇒  □
+       empty clause □ derived
+    => PROVED (4 resolution attempts)
+[t= 1]   do  AssignDoctor(P1, D1)
+[t= 2] EVENT t=2: new vitals for P2: {'hr': 118, 'sbp': 96, 'spo2': 91, 'temp': 39.3, 'rr': 25}
+
+=================== CYCLE 2 (t=2) — risk change for P2: prio 2/Emergency -> prio 4/ICU (ML ['High', 0.5], DL ['Critical', 0.98])
+  evidence (ML snapshot / DL trajectory):
+    P1: ML Critical 0.99 | DL Critical 0.99  -> fused Critical  sources=['neural', 'symbolic']
+    P2: ML High 0.50 | DL Critical 0.98  -> fused Critical  sources=['neural']
+    P3: ML Low 0.96 | DL Low 0.96  -> fused Low  sources=[]
+  requirements (from KB):
+    P1: prio 4, bed ICU, Cardiology
+    P2: prio 4, bed ICU, General
+    P3: prio 1, bed ExamRoom, General
+  allocation  cost=49.5  [A*(h1)]
+    P1 -> ICU1 + D1
+    P2 -> EB1 + D2
+    P3 -> DEFERRED
+  search comparison: UCS: 4 exp  A*(h1): 3 exp  A*(h2): 3 exp
+  plan (13 steps, A* serialized by priority, 16 expanded): PerformUrgentEvaluation(P1, D1) → ReserveICUBed(P1, ICU1) → TransferPatient(P1, ICU1) → StartMonitoring(P1, ICU1) → ReEvaluate(P1, D1) → ReleaseDoctor(P1, D1) → AssignDoctor(P2, D2) → PerformUrgentEvaluation(P2, D2) → ReserveBed(P2, EB1) → TransferPatient(P2, EB1) → StartMonitoring(P2, EB1) → ReEvaluate(P2, D2) → ReleaseDoctor(P2, D2)
+  resolution proof for RequiresICU(P1):
+    KB ∧ ¬RequiresICU(P1)  — refutation by SLD resolution
+       negated goal: ¬RequiresICU(P1)
+       resolve ¬RequiresICU(P1) with [Q1] ¬CriticalRisk(x_5) ∨ RequiresICU(x_5)
+          θ={x_5/P1}  ⇒  ¬CriticalRisk(P1)
+       resolve ¬CriticalRisk(P1) with [F1] ¬NeuralCritical(x_6) ∨ CriticalRisk(x_6)
+          θ={x_6/P1}  ⇒  ¬NeuralCritical(P1)
+       resolve ¬NeuralCritical(P1) with [GMLc] ¬ML_Risk(x_7, Critical, p_8) ∨ ¬GreaterEq(p_8, 0.7) ∨ NeuralCritical(x_7)
+          θ={x_7/P1}  ⇒  ¬ML_Risk(P1, Critical, p_8) ∨ ¬GreaterEq(p_8, 0.7)
+       resolve ¬ML_Risk(P1, Critical, p_8) with [fact] ML_Risk(P1, Critical, 0.99)
+          θ={p_8/0.99}  ⇒  ¬GreaterEq(0.99, 0.7)
+       builtin GreaterEq(0.99, 0.7) = true  ⇒  □
+       empty clause □ derived
+    => PROVED (4 resolution attempts)
+  resolution proof for RequiresICU(P2):
+    KB ∧ ¬RequiresICU(P2)  — refutation by SLD resolution
+       negated goal: ¬RequiresICU(P2)
+       resolve ¬RequiresICU(P2) with [Q1] ¬CriticalRisk(x_9) ∨ RequiresICU(x_9)
+          θ={x_9/P2}  ⇒  ¬CriticalRisk(P2)
+       resolve ¬CriticalRisk(P2) with [F1] ¬NeuralCritical(x_10) ∨ CriticalRisk(x_10)
+          θ={x_10/P2}  ⇒  ¬NeuralCritical(P2)
+       resolve ¬NeuralCritical(P2) with [GDLc] ¬DL_Risk(x_13, Critical, p_14) ∨ ¬GreaterEq(p_14, 0.7) ∨ NeuralCritical(x_13)
+          θ={x_13/P2}  ⇒  ¬DL_Risk(P2, Critical, p_14) ∨ ¬GreaterEq(p_14, 0.7)
+       resolve ¬DL_Risk(P2, Critical, p_14) with [fact] DL_Risk(P2, Critical, 0.98)
+          θ={p_14/0.98}  ⇒  ¬GreaterEq(0.98, 0.7)
+       builtin GreaterEq(0.98, 0.7) = true  ⇒  □
+       empty clause □ derived
+    => PROVED (8 resolution attempts)
+[t= 2]   do  PerformUrgentEvaluation(P1, D1)
+[t= 3] EVENT t=3: new vitals for P2: {'hr': 130, 'sbp': 86, 'spo2': 88, 'temp': 39.6, 'rr': 28}
+[t= 3] check P2 re-assessed, requirements unchanged (DL ['Critical', 1.0])
+[t= 3]   do  ReserveICUBed(P1, ICU1)
+[t= 4]   do  TransferPatient(P1, ICU1)
+[t= 5]   do  StartMonitoring(P1, ICU1)
+[t= 6]   do  ReEvaluate(P1, D1)
+[t= 7]   do  ReleaseDoctor(P1, D1)
+[t= 8]   do  AssignDoctor(P2, D2)
+[t= 9]   do  PerformUrgentEvaluation(P2, D2)
+[t=10]   do  ReserveBed(P2, EB1)
+[t=11]   do  TransferPatient(P2, EB1)
+[t=12]   do  StartMonitoring(P2, EB1)
+[t=13]   do  ReEvaluate(P2, D2)
+[t=14]   do  ReleaseDoctor(P2, D2)
+
+=================== CYCLE 3 (t=15) — plan complete — re-evaluating waiting patients
+  evidence (ML snapshot / DL trajectory):
+    P1: ML Critical 0.99 | DL Critical 0.99  -> fused Critical  sources=['neural', 'symbolic']
+    P2: ML Critical 0.88 | DL Critical 1.00  -> fused Critical  sources=['neural', 'symbolic']
+    P3: ML Low 0.96 | DL Low 0.96  -> fused Low  sources=[]
+  requirements (from KB):
+    P1: prio 4, bed ICU, Cardiology  (settled)
+    P2: prio 4, bed ICU, General  (settled)
+    P3: prio 1, bed ExamRoom, General
+  allocation  cost=3.0  [A*(h1)]
+    P3 -> EB2 + D2
+  search comparison: UCS: 1 exp  A*(h1): 1 exp  A*(h2): 1 exp
+  plan (7 steps, A* serialized by priority, 9 expanded): AssignDoctor(P3, D2) → PerformEvaluation(P3, D2) → ReserveBed(P3, EB2) → TransferPatient(P3, EB2) → StartMonitoring(P3, EB2) → ReEvaluate(P3, D2) → ReleaseDoctor(P3, D2)
+  resolution proof for RequiresICU(P1):
+    KB ∧ ¬RequiresICU(P1)  — refutation by SLD resolution
+       negated goal: ¬RequiresICU(P1)
+       resolve ¬RequiresICU(P1) with [Q1] ¬CriticalRisk(x_15) ∨ RequiresICU(x_15)
+          θ={x_15/P1}  ⇒  ¬CriticalRisk(P1)
+       resolve ¬CriticalRisk(P1) with [F1] ¬NeuralCritical(x_16) ∨ CriticalRisk(x_16)
+          θ={x_16/P1}  ⇒  ¬NeuralCritical(P1)
+       resolve ¬NeuralCritical(P1) with [GMLc] ¬ML_Risk(x_17, Critical, p_18) ∨ ¬GreaterEq(p_18, 0.7) ∨ NeuralCritical(x_17)
+          θ={x_17/P1}  ⇒  ¬ML_Risk(P1, Critical, p_18) ∨ ¬GreaterEq(p_18, 0.7)
+       resolve ¬ML_Risk(P1, Critical, p_18) with [fact] ML_Risk(P1, Critical, 0.99)
+          θ={p_18/0.99}  ⇒  ¬GreaterEq(0.99, 0.7)
+       builtin GreaterEq(0.99, 0.7) = true  ⇒  □
+       empty clause □ derived
+    => PROVED (4 resolution attempts)
+  resolution proof for RequiresICU(P2):
+    KB ∧ ¬RequiresICU(P2)  — refutation by SLD resolution
+       negated goal: ¬RequiresICU(P2)
+       resolve ¬RequiresICU(P2) with [Q1] ¬CriticalRisk(x_19) ∨ RequiresICU(x_19)
+          θ={x_19/P2}  ⇒  ¬CriticalRisk(P2)
+       resolve ¬CriticalRisk(P2) with [F1] ¬NeuralCritical(x_20) ∨ CriticalRisk(x_20)
+          θ={x_20/P2}  ⇒  ¬NeuralCritical(P2)
+       resolve ¬NeuralCritical(P2) with [GMLc] ¬ML_Risk(x_21, Critical, p_22) ∨ ¬GreaterEq(p_22, 0.7) ∨ NeuralCritical(x_21)
+          θ={x_21/P2}  ⇒  ¬ML_Risk(P2, Critical, p_22) ∨ ¬GreaterEq(p_22, 0.7)
+       resolve ¬ML_Risk(P2, Critical, p_22) with [fact] ML_Risk(P2, Critical, 0.88)
+          θ={p_22/0.88}  ⇒  ¬GreaterEq(0.88, 0.7)
+       builtin GreaterEq(0.88, 0.7) = true  ⇒  □
+       empty clause □ derived
+    => PROVED (5 resolution attempts)
+[t=15]   do  AssignDoctor(P3, D2)
+[t=16]   do  PerformEvaluation(P3, D2)
+[t=17]   do  ReserveBed(P3, EB2)
+[t=18]   do  TransferPatient(P3, EB2)
+[t=19]   do  StartMonitoring(P3, EB2)
+[t=20]   do  ReEvaluate(P3, D2)
+[t=21]   do  ReleaseDoctor(P3, D2)
+
+=================== CYCLE 4 (t=22) — plan complete — re-evaluating waiting patients
+  evidence (ML snapshot / DL trajectory):
+    P1: ML Critical 0.99 | DL Critical 0.99  -> fused Critical  sources=['neural', 'symbolic']
+    P2: ML Critical 0.88 | DL Critical 1.00  -> fused Critical  sources=['neural', 'symbolic']
+    P3: ML Low 0.96 | DL Low 0.96  -> fused Low  sources=[]
+  requirements (from KB):
+    P1: prio 4, bed ICU, Cardiology  (settled)
+    P2: prio 4, bed ICU, General  (settled)
+    P3: prio 1, bed ExamRoom, General  (settled)
+  allocation  cost=0.0  [astar]
+  search comparison: ucs: 0 exp  astar: 0 exp
+  plan (0 steps, A* serialized by priority, 0 expanded): nothing to do
+  resolution proof for RequiresICU(P1):
+    KB ∧ ¬RequiresICU(P1)  — refutation by SLD resolution
+       negated goal: ¬RequiresICU(P1)
+       resolve ¬RequiresICU(P1) with [Q1] ¬CriticalRisk(x_23) ∨ RequiresICU(x_23)
+          θ={x_23/P1}  ⇒  ¬CriticalRisk(P1)
+       resolve ¬CriticalRisk(P1) with [F1] ¬NeuralCritical(x_24) ∨ CriticalRisk(x_24)
+          θ={x_24/P1}  ⇒  ¬NeuralCritical(P1)
+       resolve ¬NeuralCritical(P1) with [GMLc] ¬ML_Risk(x_25, Critical, p_26) ∨ ¬GreaterEq(p_26, 0.7) ∨ NeuralCritical(x_25)
+          θ={x_25/P1}  ⇒  ¬ML_Risk(P1, Critical, p_26) ∨ ¬GreaterEq(p_26, 0.7)
+       resolve ¬ML_Risk(P1, Critical, p_26) with [fact] ML_Risk(P1, Critical, 0.99)
+          θ={p_26/0.99}  ⇒  ¬GreaterEq(0.99, 0.7)
+       builtin GreaterEq(0.99, 0.7) = true  ⇒  □
+       empty clause □ derived
+    => PROVED (4 resolution attempts)
+  resolution proof for RequiresICU(P2):
+    KB ∧ ¬RequiresICU(P2)  — refutation by SLD resolution
+       negated goal: ¬RequiresICU(P2)
+       resolve ¬RequiresICU(P2) with [Q1] ¬CriticalRisk(x_27) ∨ RequiresICU(x_27)
+          θ={x_27/P2}  ⇒  ¬CriticalRisk(P2)
+       resolve ¬CriticalRisk(P2) with [F1] ¬NeuralCritical(x_28) ∨ CriticalRisk(x_28)
+          θ={x_28/P2}  ⇒  ¬NeuralCritical(P2)
+       resolve ¬NeuralCritical(P2) with [GMLc] ¬ML_Risk(x_29, Critical, p_30) ∨ ¬GreaterEq(p_30, 0.7) ∨ NeuralCritical(x_29)
+          θ={x_29/P2}  ⇒  ¬ML_Risk(P2, Critical, p_30) ∨ ¬GreaterEq(p_30, 0.7)
+       resolve ¬ML_Risk(P2, Critical, p_30) with [fact] ML_Risk(P2, Critical, 0.88)
+          θ={p_30/0.88}  ⇒  ¬GreaterEq(0.88, 0.7)
+       builtin GreaterEq(0.88, 0.7) = true  ⇒  □
+       empty clause □ derived
+    => PROVED (5 resolution attempts)
+[t=22] END   stopped at t=22; P1:ICU1(treated) P2:EB1(treated) P3:EB2(treated)
