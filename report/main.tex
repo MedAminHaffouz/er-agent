@@ -52,6 +52,9 @@ search (UCS, A$^*$) selects an allocation of beds and doctors; a STRIPS planner 
 implement it; and the agent monitors the environment, detecting when an event invalidates its plan and
 re-running the whole chain. Three scenarios (static, resource loss + new critical patient, deterioration)
 show the decision emerging from the interaction of the components rather than from any single one.
+The agent is a loosely coupled neurosymbolic system: neural predictions enter the logic as gated facts,
+are fused with explicit and learned rules, and every decision --- including one driven by neural evidence
+alone --- comes with a symbolic proof.
 \end{abstract}
 
 \tableofcontents
@@ -63,7 +66,9 @@ make decisions in a complex and dynamic environment?} Our answer is an agent bui
 contracts. Each block owns one question --- what do I know (Block~1), what can I conclude (Block~2), what can
 I learn from data (Block~3), which configuration should I choose (Block~4), which actions achieve it
 (Block~5) --- and Block~6 closes the loop: it perceives changes and re-asks every question when the answer
-may have changed. The code (Python, no LLM) is in the repository \texttt{er-agent}; every number in this
+may have changed. The integration between learning and logic follows a neurosymbolic
+design~\cite{ns}: the learners provide evidence, the rules decide what it means (Section~\ref{sec:ns}).
+The code (Python, no LLM) is in the repository \texttt{er-agent}; every number in this
 report is produced by a script in that repository with a fixed seed.
 
 \input{sections/architecture}
@@ -73,6 +78,7 @@ report is produced by a script in that repository with a fixed seed.
 \input{sections/b4_search}
 \input{sections/b5_planning}
 \input{sections/b6_integration}
+\input{sections/neurosymbolic}
 
 \section{Conclusion}
 The final agent satisfies the brief's central requirement: no component decides alone. The learners

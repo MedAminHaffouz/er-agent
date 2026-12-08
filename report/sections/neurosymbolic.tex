@@ -1,0 +1,99 @@
+% neurosymbolic — cross-cutting section: how neural and symbolic components are integrated
+\section{Neurosymbolic integration}
+\label{sec:ns}
+
+Neurosymbolic AI combines neural learning, which extracts patterns from data, with symbolic reasoning,
+which is explicit, compositional and explainable~\cite{ns}. Our agent is a \emph{loosely coupled}
+neurosymbolic system: the neural models (Random Forest, GRU) and the symbolic engine (Block~2) are separate
+components connected through a logical interface. The networks are not trained through the logic, as in
+tightly coupled systems such as DeepProbLog~\cite{deepproblog}; instead, their outputs enter the knowledge base
+as facts and are interpreted by rules. This section gathers the three mechanisms that implement the
+integration (\texttt{er\_agent/logic/rules.py}) and the evidence that they matter.
+
+\subsection{Mechanism 1 --- neural $\rightarrow$ symbolic through a confidence gate}
+A learner never acts and never writes a conclusion. Its prediction becomes a fact
+\texttt{ML\_Risk(P, level, p)} or \texttt{DL\_Risk(P, level, p)}, and a gate rule decides whether the KB
+trusts it:
+\[
+\texttt{DL\_Risk}(x,\text{Critical},p) \wedge \texttt{GreaterEq}(p, 0.7) \rightarrow \texttt{NeuralCritical}(x)
+\]
+The threshold makes the neural/symbolic boundary explicit and auditable, and it is the only place where the
+engine evaluates arithmetic. It relies on calibrated probabilities (ECE 0.03 for the Random Forest, 0.044
+for the GRU, Block~3): a gate on uncalibrated scores would be meaningless. A lower threshold (0.5) applies
+when a prediction is corroborated by a symptom (rule GMLx: ML high risk + chest pain), which encodes the
+brief's example rule.
+
+\subsection{Mechanism 2 --- three evidence channels, fused symbolically}
+Each source of evidence concludes its own predicates, which fusion rules then merge:
+\begin{center}\footnotesize
+\begin{tabular}{lll}
+\toprule
+Channel & Produces & Origin \\ \midrule
+neural & \texttt{NeuralCritical}, \texttt{NeuralHigh}, \texttt{NeuralMedium} & gated ML / DL facts \\
+symbolic & \texttt{SymbolicCritical}, \texttt{SymbolicHigh}, \texttt{SymbolicMedium} & hand-written rules on vitals \\
+learned & \texttt{LearnedHigh} & rules extracted from a decision tree \\ \midrule
+fusion & \texttt{CriticalRisk}, \texttt{HighRisk}, \texttt{MediumRisk} $\rightarrow$ \texttt{RiskLevel} & max severity (stratified negation) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Keeping the channels apart gives every conclusion a \emph{provenance}: \texttt{KB.sources(f)} walks all
+derivations of a fact and returns the channels it rests on. The decision log and the interface show it for
+every patient (badges \emph{neural / symbolic / learned rule}).
+
+The fusion policy is asymmetric by design. Neural evidence can \emph{raise} a patient's risk level but can
+never lower it below what the symbolic rules derive: there is no ``neural low'' predicate. In the base
+scenario, the learners say Low for P2 (ML 0.55, DL 0.92) while the rules see a fever: the fused level is
+Medium. Under-triage is the costly error, so a confident network cannot silence an explicit clinical rule.
+
+\subsection{Mechanism 3 --- learned $\rightarrow$ symbolic: rules extracted from a model}
+The integration also runs in the other direction. A depth-5 decision tree trained on the discretized
+features is converted into Horn rules, keeping only paths with precision $\geq 0.7$, a 95\% lower bound
+$\geq 0.6$ and support $\geq 20$ (Block~3). Five rules pass, for example
+\[
+\texttt{HasSymptom}(x,\text{ChestPain}) \wedge \texttt{Tachycardia}(x) \rightarrow \texttt{LearnedHigh}(x).
+\]
+They are loaded into the same KB and used by the same unification, forward chaining and resolution as the
+hand-written rules. Here learning produces \emph{symbols} rather than predictions --- the theme of knowledge in
+learning~\cite{aima}. Combined with the hand-written rules they raise the recall of \texttt{HighRisk} from 0.15
+to 0.68 at precision 0.74 (vs.\ 0.92 for the hand-written rules alone, Block~3).
+
+\subsection{Evidence}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{llllX}
+\toprule
+Scenario & $t$ & Patient & Evidence & Fused level and provenance \\ \midrule
+base & 0 & P1 & ML Critical 0.99, DL Critical 0.99 & Critical --- neural + symbolic \\
+base & 0 & P2 & ML Low 0.55, DL Low 0.92 & Medium --- symbolic only (fever) \\
+ICU lost & 2 & P4 & ML Critical 0.99, DL Critical 1.00 & Critical --- neural + symbolic \\
+deterioration & 2 & P2 & ML High \textbf{0.50}, DL Critical \textbf{0.98} & Critical --- \textbf{neural only} \\
+deterioration & 3+ & P2 & ML Critical 0.88, DL Critical 1.00 & Critical --- neural + symbolic \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Graceful degradation (symbolic fallback).} If the DL confidence for P1 drops to 0.5, the gate does
+not fire, yet \texttt{CriticalRisk(P1)} is still derived through rule S4 (low blood pressure, low SpO$_2$,
+tachypnea), with provenance \{symbolic\} (\texttt{tests/test\_logic.py}). The agent does not depend blindly on
+the network.
+
+\paragraph{Neural evidence the rules miss.} In the deterioration scenario at $t=2$, no symbolic rule reaches
+a critical level and the snapshot model is unsure (0.50, below the gate). Only the trajectory model detects the
+trend. \texttt{CriticalRisk(P2)} rests on neural evidence alone, and the agent re-allocates one tick before
+the other channels agree. This decision is nevertheless fully explainable: resolution proves it down to the
+neural fact,
+\begin{Verbatim}[fontsize=\footnotesize]
+¬RequiresICU(P2)  →[Q1]  ¬CriticalRisk(P2)  →[F1]  ¬NeuralCritical(P2)
+  →[GDLc]  ¬DL_Risk(P2, Critical, p) ∨ ¬GreaterEq(p, 0.7)
+  →[fact, p = 0.98]  ¬GreaterEq(0.98, 0.7)  →[builtin]  □
+\end{Verbatim}
+so even a decision driven by a neural network has a symbolic proof that names the network's output and the
+threshold that admitted it.
+
+\subsection{Why loose coupling, and its limits}
+Loose coupling keeps each conclusion explainable by a proof tree and a resolution refutation, keeps the
+inference engine --- the object of study of the course --- explicit, and lets each side be replaced or tested
+alone (the tests run the whole agent with stub learners). Its limits: the networks receive no feedback from
+the logic (no joint training); the gate keeps only the most likely label and its probability, not the full
+distribution, so uncertainty is reduced to a threshold (Block~1); and the thresholds are set by hand.
+Tighter integrations --- probabilistic logic over the learners' distributions, or training the networks
+against the rules --- are the natural next step.
